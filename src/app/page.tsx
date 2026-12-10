@@ -1,0 +1,529 @@
+"use client";
+
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+
+/* ── Types ─────────────────────────────────────────────────────────── */
+type Product = {
+  id: string;
+  name: string;
+  category: "brownie" | "cake" | "cookie";
+  price: number;
+  minQty: number;
+  unit: string;
+  description: string;
+  visible: boolean;
+  image: string | null;
+  sort: number;
+};
+type Banner = { id: string; image: string; link: string; sort: number };
+type UpdateItem = { id: string; kind: string; title: string; text: string; date: string };
+type Settings = Record<string, string>;
+type SiteData = { settings: Settings; products: Product[]; banners: Banner[]; updates: UpdateItem[] };
+
+const CATN: Record<string, string> = { brownie: "Brownies", cake: "Cakes", cookie: "Cookies" };
+
+/* ── Icons (same line icons as the original file) ──────────────────── */
+const IC: Record<string, string> = {
+  brownie: '<rect x="3" y="7" width="18" height="12" rx="2"/><path d="M3 13h18M9 7v12M15 7v12M7 4h.01M12 4h.01M17 4h.01"/>',
+  cake: '<path d="M20 21v-8a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8"/><path d="M4 16s.5-1 2-1 2.5 2 4 2 2.5-2 4-2 2.5 2 4 2 2-1 2-1M2 21h20M7 8v3M12 8v3M17 8v3M7 4h.01M12 4h.01M17 4h.01"/>',
+  cookie: '<path d="M12 2a10 10 0 1 0 10 10 4 4 0 0 1-5-5 4 4 0 0 1-5-5"/><path d="M8.5 8.5v.01M16 15.5v.01M12 12v.01M11 17v.01M7 14v.01"/>',
+  bag: '<path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4zM3 6h18"/><path d="M16 10a4 4 0 0 1-8 0"/>',
+  cart: '<circle cx="8" cy="21" r="1"/><circle cx="19" cy="21" r="1"/><path d="M2 2h2l2.7 12.4a2 2 0 0 0 2 1.6h9.8a2 2 0 0 0 2-1.6L22 7H5"/>',
+  check: '<circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/>',
+  phone: '<path d="M22 17v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1 1 .4 1.9.7 2.8a2 2 0 0 1-.4 2.1L8.1 9.9a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.4c.9.3 1.9.6 2.8.7A2 2 0 0 1 22 17z"/>',
+  note: '<path d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/>',
+  sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>',
+  moon: '<path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9z"/>',
+  heart: '<path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1-1.1a5.5 5.5 0 0 0-7.8 7.8l1 1.1L12 21l7.8-7.5 1-1.1a5.5 5.5 0 0 0 0-7.8z"/>',
+};
+const SV: Record<string, string> = {
+  instagram: '<rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.5" cy="6.5" r="1"/>',
+  facebook: '<path d="M14 8h3V4h-3a4 4 0 0 0-4 4v3H7v4h3v6h4v-6h3l1-4h-4V8z"/>',
+  tiktok: '<path d="M16 3v10.5a4.5 4.5 0 1 1-4.5-4.5"/><path d="M16 3c.3 2.5 2 4.2 4.5 4.5"/>',
+  whatsapp: '<path d="M3 21l1.7-5A8.5 8.5 0 1 1 8 19.3z"/><path d="M9 9c0 3 3 6 6 6"/>',
+  youtube: '<rect x="2" y="5" width="20" height="14" rx="4"/><path d="M10 9l5 3-5 3z"/>',
+};
+function Icon({ n, className }: { n: string; className?: string }) {
+  return (
+    <svg className={className ?? "ic"} viewBox="0 0 24 24" dangerouslySetInnerHTML={{ __html: IC[n] ?? "" }} />
+  );
+}
+function SocIcon({ n }: { n: string }) {
+  return <svg viewBox="0 0 24 24" dangerouslySetInnerHTML={{ __html: SV[n] ?? "" }} />;
+}
+
+const esc = (s: string) => s; // React escapes text automatically; no manual escaping needed.
+const waLink = (x: string) => {
+  const t = (x || "").trim();
+  return /^\+?\d[\d\s-]{6,}$/.test(t) ? "https://wa.me/" + t.replace(/\D/g, "") : t;
+};
+const ymd = (n: number) => {
+  const d = new Date();
+  d.setDate(d.getDate() + n);
+  return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+};
+const loadLS = <T,>(key: string, fallback: T): T => {
+  try {
+    const v = localStorage.getItem(key);
+    return v ? (JSON.parse(v) as T) : fallback;
+  } catch {
+    return fallback;
+  }
+};
+
+export default function Home() {
+  const [data, setData] = useState<SiteData | null>(null);
+  const [loadError, setLoadError] = useState("");
+  const [page, setPage] = useState("home");
+  const [cat, setCat] = useState("all");
+  const [cart, setCart] = useState<Record<string, number>>({});
+  const [fav, setFav] = useState<Record<string, number>>({});
+  const [dark, setDark] = useState(false);
+  const [toast, setToast] = useState("");
+  const [hw, setHw] = useState<number | null>(null);
+  const [done, setDone] = useState<string | null>(null);
+  const [lastOrder, setLastOrder] = useState<{ id: string; total: number; items: { n: string; q: number; p: number }[]; n: string; p: string; a: string; t: string; d: string; m: string } | null>(null);
+  const [placing, setPlacing] = useState(false);
+  const [form, setForm] = useState({ name: "", phone: "", address: "", type: "cod", date: "", notes: "" });
+  const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const bannerRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    setCart(loadLS("mukuberry_cart", {}));
+    setFav(loadLS("mukuberry_fav", {}));
+    const theme = loadLS<string | null>("mukuberry_theme", null);
+    setDark(theme === "dark" || (!theme && window.matchMedia("(prefers-color-scheme: dark)").matches));
+    const onHash = () => setPage(window.location.hash.slice(1) || "home");
+    onHash();
+    window.addEventListener("hashchange", onHash);
+    fetch("/api/public/site")
+      .then((r) => r.json())
+      .then((d: SiteData) => setData(d))
+      .catch(() => setLoadError("Could not load the shop. Please refresh."));
+    return () => window.removeEventListener("hashchange", onHash);
+  }, []);
+
+  useEffect(() => {
+    document.documentElement.dataset.theme = dark ? "dark" : "light";
+    try { localStorage.setItem("mukuberry_theme", dark ? "dark" : "light"); } catch { /* ignore */ }
+  }, [dark]);
+
+  useEffect(() => { try { localStorage.setItem("mukuberry_cart", JSON.stringify(cart)); } catch { /* ignore */ } }, [cart]);
+  useEffect(() => { try { localStorage.setItem("mukuberry_fav", JSON.stringify(fav)); } catch { /* ignore */ } }, [fav]);
+
+  // Banner auto-slide (4s), like the original.
+  const banners = data?.banners ?? [];
+  useEffect(() => {
+    if (banners.length < 2) return;
+    const t = setInterval(() => {
+      const el = bannerRef.current;
+      if (!el) return;
+      const i = Math.round(el.scrollLeft / el.clientWidth);
+      el.scrollTo({ left: ((i + 1) % el.children.length) * el.clientWidth, behavior: "smooth" });
+    }, 4000);
+    return () => clearInterval(t);
+  }, [banners.length]);
+
+  const showToast = useCallback((m: string) => {
+    setToast(m);
+    if (toastTimer.current) clearTimeout(toastTimer.current);
+    toastTimer.current = setTimeout(() => setToast(""), 2200);
+  }, []);
+
+  const s = data?.settings ?? {};
+  const live = useMemo(() => (data?.products ?? []).filter((p) => p.visible), [data]);
+  const byId = useMemo(() => new Map(live.map((p) => [p.id, p])), [live]);
+  const cartCount = Object.values(cart).reduce((a, b) => a + b, 0);
+  const cartIds = Object.keys(cart).filter((id) => byId.has(id));
+  const cartTotal = cartIds.reduce((a, id) => a + byId.get(id)!.price * cart[id], 0);
+  const hasCake = cartIds.some((id) => byId.get(id)?.category === "cake");
+  const leadDays = Math.max(0, parseInt(s.leadDays ?? "2", 10) || 0);
+
+  // Cakes need Advance Booking — switch the form automatically, like the original.
+  useEffect(() => {
+    if (hasCake) setForm((f) => (f.type === "cod" ? { ...f, type: "adv" } : f));
+  }, [hasCake]);
+
+  const add = (id: string) => {
+    const p = byId.get(id);
+    if (!p) return;
+    setCart((c) => ({ ...c, [id]: p.minQty }));
+  };
+  const chg = (id: string, d: number) => {
+    const p = byId.get(id);
+    if (!p) return;
+    setCart((c) => {
+      const q = (c[id] ?? 0) + d;
+      const next = { ...c };
+      if (q < p.minQty) delete next[id];
+      else next[id] = q;
+      return next;
+    });
+  };
+  const toggleFav = (id: string) =>
+    setFav((f) => {
+      const next = { ...f };
+      if (next[id]) delete next[id];
+      else next[id] = 1;
+      return next;
+    });
+
+  const hows = useMemo(() => {
+    return (s.guide ?? "")
+      .split("\n")
+      .filter((x) => x.trim())
+      .map((x) => {
+        const [t, sum, ...r] = x.split("|").map((y) => y.trim());
+        return { t, s: sum ?? "", r: r.filter(Boolean) };
+      });
+  }, [s.guide]);
+
+  const waOrderLink = (o: NonNullable<typeof lastOrder>) => {
+    const b = waLink(s.whatsapp ?? "");
+    if (!b) return "";
+    const t = `New order #${o.id}\nName: ${o.n}\nPhone: ${o.p}\nAddress: ${o.a}\nType: ${o.t === "cod" ? "Cash on Delivery" : "Advance booking for " + o.d}\n` +
+      o.items.map((i) => `${i.n} x ${i.q} = Rs. ${i.q * i.p}`).join("\n") +
+      `\nTotal: Rs. ${o.total}` + (o.m ? `\nNote: ${o.m}` : "");
+    return b + (b.includes("?") ? "&" : "?") + "text=" + encodeURIComponent(t);
+  };
+
+  async function placeOrder() {
+    const name = form.name.trim(), phone = form.phone.trim(), address = form.address.trim();
+    if (!name || !phone || !address) return showToast("Please add name, phone & address");
+    if (form.type === "cod" && hasCake) return showToast("Cakes need Advance Booking – please choose it");
+    if (phone.replace(/\D/g, "").length < 10) return showToast("Please enter a valid phone number");
+    if (form.type === "adv" && !form.date) return showToast("Pick a booking date");
+    if (form.type === "adv" && form.date < ymd(leadDays)) return showToast(`Please book at least ${leadDays} days ahead`);
+    setPlacing(true);
+    try {
+      const res = await fetch("/api/orders", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          name, phone, address, type: form.type,
+          neededDate: form.type === "adv" ? form.date : null,
+          notes: form.notes,
+          items: cartIds.map((id) => ({ productId: id, qty: cart[id] })),
+        }),
+      });
+      const out = await res.json().catch(() => ({}));
+      if (!res.ok) return showToast(out.error ?? "Order failed. Please try again.");
+      const order = {
+        id: out.orderId, total: out.total,
+        items: cartIds.map((id) => ({ n: byId.get(id)!.name, q: cart[id], p: byId.get(id)!.price })),
+        n: name, p: phone, a: address, t: form.type, d: form.date, m: form.notes,
+      };
+      setLastOrder(order);
+      setDone(out.orderId);
+      setCart({});
+      setForm({ name: "", phone: "", address: "", type: "cod", date: "", notes: "" });
+    } catch {
+      showToast("Network error. Please try again.");
+    } finally {
+      setPlacing(false);
+    }
+  }
+
+  const card = (p: Product) => (
+    <div className="pc" key={p.id}>
+      <button className={`hrt ${fav[p.id] ? "on" : ""}`} onClick={() => toggleFav(p.id)} aria-label="Like">
+        <Icon n="heart" />
+      </button>
+      <div className="pi">
+        {p.image ? <img src={p.image} alt="" /> : <Icon n={p.category} />}
+      </div>
+      <b>{esc(p.name)}</b>
+      <small>{esc(p.description)}</small>
+      <small>Min: {p.minQty} {esc(p.unit)}</small>
+      <div className="pr">
+        <span>Rs. {p.price}</span>
+        {cart[p.id] ? (
+          <span className="st">
+            <button onClick={() => chg(p.id, -1)}>−</button>
+            {cart[p.id]}
+            <button onClick={() => chg(p.id, 1)}>+</button>
+          </span>
+        ) : (
+          <button className="b" onClick={() => add(p.id)}>Add</button>
+        )}
+      </div>
+    </div>
+  );
+
+  const footerLinks = (s.links ?? "")
+    .split("\n")
+    .filter((x) => x.trim())
+    .map((x) => {
+      const [a, b] = x.split("|");
+      return { a, b: b ?? "#" };
+    });
+
+  if (loadError) return <main><div className="box">{loadError}</div></main>;
+  if (!data) return <main><div className="box">Loading Mukuberry…</div></main>;
+
+  const note = (s.note ?? "").trim();
+  const handle = (u: string) => "@" + u.replace(/\/+$/, "").split("?")[0].split("/").pop()?.replace(/^@/, "");
+  const socials = (["instagram", "tiktok", "facebook"] as const).filter((k) => s[k]);
+
+  return (
+    <>
+      <header>
+        <div className="logo" onClick={() => { window.location.hash = "home"; }}>
+          <img src="/logo.png" alt="" />
+          <span id="bn">{esc(s.brand ?? "Mukuberry")}</span>
+        </div>
+        <nav id="nv">
+          <a href="#home" className={page === "home" ? "on" : ""}>Home</a>
+          <a href="#shop" className={page === "shop" ? "on" : ""}>Shop</a>
+          <a href="#cart" className={page === "cart" ? "on" : ""}>
+            <Icon n="cart" /> Cart{cartCount ? ` (${cartCount})` : ""}
+          </a>
+          <a role="button" aria-label="Toggle theme" style={{ cursor: "pointer" }} onClick={() => setDark(!dark)}>
+            <Icon n={dark ? "sun" : "moon"} />
+          </a>
+        </nav>
+      </header>
+      <div id="nt" className="note" style={{ display: note ? "block" : "none" }}>{esc(note)}</div>
+
+      <main id="app">
+        {page === "shop" ? (
+          <>
+            <h2><Icon n="bag" /> Our Shop 🛍️</h2>
+            <div className="cats">
+              {(["all", "brownie", "cake", "cookie"] as const).map((c) => (
+                <button key={c} className={`chip ${cat === c ? "on" : ""}`} onClick={() => setCat(c)}>
+                  {c === "all" ? "All" : CATN[c]}
+                </button>
+              ))}
+            </div>
+            <div className="g" style={{ marginTop: 10 }}>
+              {live.filter((p) => cat === "all" || p.category === cat).map(card)}
+              {live.filter((p) => cat === "all" || p.category === cat).length === 0 && "Nothing here yet."}
+            </div>
+          </>
+        ) : page === "cart" ? (
+          <CartView
+            done={done} lastOrder={lastOrder} waLink={lastOrder ? waOrderLink(lastOrder) : ""}
+            cartIds={cartIds} cart={cart} byId={byId} cartTotal={cartTotal} hasCake={hasCake}
+            form={form} setForm={setForm} leadDays={leadDays} placing={placing}
+            onPlace={placeOrder} onChg={chg} onKeepShopping={() => { setDone(null); window.location.hash = "shop"; }}
+          />
+        ) : (
+          <>
+            {banners.length ? (
+              <div className="bn">
+                <div className="bs" id="bs" ref={bannerRef}>
+                  {banners.map((x) => (
+                    <a key={x.id} className="bi" href={x.link || undefined} target={/^https?:/.test(x.link || "") ? "_blank" : undefined} rel="noopener">
+                      <img src={x.image} alt="Banner" />
+                    </a>
+                  ))}
+                </div>
+                {banners.length > 1 && (
+                  <div className="bd">
+                    {banners.map((_, i) => <i key={i} className={i === 0 ? "on" : ""} />)}
+                  </div>
+                )}
+              </div>
+            ) : (
+              <div className="hero">
+                <div>
+                  <h1>{esc(s.heroTitle ?? "")}</h1>
+                  <p>{esc(s.heroText ?? "")}</p>
+                  <a className="b" href="#shop"><Icon n="bag" /> Shop now 🎀</a>{" "}
+                  <a className="b o" href="#cart">Book in advance</a>
+                </div>
+                <img src="/logo.png" alt="" />
+              </div>
+            )}
+            <h2>Shop by category</h2>
+            <div className="tiles">
+              {Object.keys(CATN).map((c) => (
+                <div key={c} className="tile" onClick={() => { setCat(c); window.location.hash = "shop"; }}>
+                  <i><Icon n={c} /></i>{CATN[c]}
+                </div>
+              ))}
+            </div>
+            <h2>Fresh favourites</h2>
+            <div className="g">{live.slice(0, 4).map(card)}</div>
+            <h2>Updates &amp; events</h2>
+            {data.updates.length ? data.updates.map((u) => (
+              <div className="box" key={u.id}>
+                <small><b>{esc(u.kind)}</b> · {esc(u.date)}</small>
+                <h3>{esc(u.title)}</h3>
+                {esc(u.text)}
+              </div>
+            )) : <div className="box">Stay tuned!</div>}
+            <h2>How it works</h2>
+            <div className="steps">
+              {hows.map((h, i) => (
+                <button key={i} className="box sc" onClick={() => setHw(i)}>
+                  <span className="si"><Icon n={["bag", "note", "check", "cake"][i % 4]} /><em>{i + 1}</em></span>
+                  <b>{esc(h.t)}</b>
+                  <small>{esc(h.s)}</small>
+                  <span className="more">View rules →</span>
+                </button>
+              ))}
+            </div>
+            <h2>Meet Mukuberry</h2>
+            <div className="box me">
+              <img src="/logo.png" alt="" />
+              <div>
+                <p style={{ margin: "0 0 8px" }}>{esc(s.about ?? "")}</p>
+                <div className="hps">
+                  {socials.map((k) => (
+                    <a key={k} className="hp" href={s[k]} target="_blank" rel="noopener">
+                      <SocIcon n={k} />{esc(handle(s[k]))}
+                    </a>
+                  ))}
+                </div>
+              </div>
+            </div>
+          </>
+        )}
+      </main>
+
+      <footer id="ft">
+        <h3>{esc(s.brand ?? "Mukuberry")}</h3>
+        <small>{esc(s.tagline ?? "")}</small>
+        <div className="soc">
+          {(Object.keys(SV) as (keyof typeof SV)[]).filter((k) => s[k]).map((k) => (
+            <a key={k} href={k === "whatsapp" ? waLink(s[k]) : s[k]} target="_blank" rel="noopener" aria-label={k}>
+              <SocIcon n={k} />
+            </a>
+          ))}
+        </div>
+        <div>
+          {footerLinks.map((l, i) => (
+            <a key={i} href={l.b} target={/^https?:/.test(l.b) ? "_blank" : undefined} rel="noopener">{esc(l.a)}</a>
+          ))}
+        </div>
+        {s.phone ? <p><Icon n="phone" />📞 {esc(s.phone)}</p> : null}
+        <small>{esc(s.footerText ?? "")}</small>
+        {waLink(s.whatsapp ?? "") ? (
+          <a className="wf" href={waLink(s.whatsapp ?? "")} target="_blank" rel="noopener" aria-label="WhatsApp">
+            <SocIcon n="whatsapp" />
+          </a>
+        ) : null}
+      </footer>
+
+      <div id="t" style={{ display: toast ? "block" : "none" }}>{toast}</div>
+
+      {hw !== null && hows[hw] && (
+        <div className="mdl" onClick={(e) => { if (e.target === e.currentTarget) setHw(null); }}>
+          <div className="sheet" role="dialog" aria-modal="true" aria-label="How it works">
+            <button className="x" onClick={() => setHw(null)} aria-label="Close">×</button>
+            <div className="side">
+              {hows.map((x, k) => (
+                <button key={k} className={k === hw ? "on" : ""} onClick={() => setHw(k)}>
+                  <span className="nb">{k + 1}</span>
+                  <span className="st-t">{esc(x.t)}</span>
+                </button>
+              ))}
+            </div>
+            <div className="det">
+              <div className="di"><Icon n={["bag", "note", "check", "cake"][hw % 4]} /></div>
+              <small>Step {hw + 1} of {hows.length}</small>
+              <h3>{esc(hows[hw].t)}</h3>
+              <p>{esc(hows[hw].s)}</p>
+              {hows[hw].r.length ? (
+                <>
+                  <b>Rules</b>
+                  <ul>{hows[hw].r.map((r, i) => <li key={i}><Icon n="check" /><span>{esc(r)}</span></li>)}</ul>
+                </>
+              ) : null}
+              <div className="row">
+                <button className="b o" disabled={!hw} onClick={() => setHw(hw - 1)}>Back</button>
+                {hw < hows.length - 1 ? (
+                  <button className="b" onClick={() => setHw(hw + 1)}>Next</button>
+                ) : (
+                  <a className="b" href="#shop" onClick={() => setHw(null)}>Shop now</a>
+                )}
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+    </>
+  );
+}
+
+/* ── Cart / checkout ─────────────────────────────────────────────── */
+function CartView(props: {
+  done: string | null;
+  lastOrder: { id: string } | null;
+  waLink: string;
+  cartIds: string[];
+  cart: Record<string, number>;
+  byId: Map<string, Product>;
+  cartTotal: number;
+  hasCake: boolean;
+  form: { name: string; phone: string; address: string; type: string; date: string; notes: string };
+  setForm: (f: { name: string; phone: string; address: string; type: string; date: string; notes: string }) => void;
+  leadDays: number;
+  placing: boolean;
+  onPlace: () => void;
+  onChg: (id: string, d: number) => void;
+  onKeepShopping: () => void;
+}) {
+  const { done, lastOrder, waLink, cartIds, cart, byId, cartTotal, hasCake, form, setForm, leadDays, placing, onPlace, onChg, onKeepShopping } = props;
+  if (done) {
+    return (
+      <div className="box" style={{ textAlign: "center" }}>
+        <h2><Icon n="check" /> Order placed!</h2>
+        Thank you! Order #{done} is received. We will contact you to confirm.
+        <p>
+          {lastOrder && waLink ? <a className="b" target="_blank" rel="noopener" href={waLink}>Send order on WhatsApp</a> : null}{" "}
+          <a className="b o" href="#shop" onClick={onKeepShopping}>Keep shopping</a>
+        </p>
+      </div>
+    );
+  }
+  if (!cartIds.length) {
+    return <><h2><Icon n="cart" /> Your cart</h2><div className="box">It’s empty. <a href="#shop">Go shopping</a></div></>;
+  }
+  const set = (k: string, v: string) => setForm({ ...form, [k]: v } as typeof form);
+  return (
+    <div className="cartv">
+      <h2><Icon n="cart" /> Your cart</h2>
+      <div className="co">
+        <div>
+          {cartIds.map((id) => {
+            const p = byId.get(id)!;
+            return (
+              <div className="box row" key={id}>
+                <div><b>{esc(p.name)}</b><br /><small>Rs. {p.price} each</small></div>
+                <span className="st">
+                  <button onClick={() => onChg(id, -1)}>−</button>{cart[id]}<button onClick={() => onChg(id, 1)}>+</button>
+                </span>
+                <b>Rs. {p.price * cart[id]}</b>
+              </div>
+            );
+          })}
+          <div className="box row"><h3>Total</h3><h3>Rs. {cartTotal}</h3></div>
+        </div>
+        <div className="box">
+          <label>Name</label>
+          <input value={form.name} onChange={(e) => set("name", e.target.value)} />
+          <label>Phone</label>
+          <input type="tel" value={form.phone} onChange={(e) => set("phone", e.target.value)} />
+          <label>Address</label>
+          <textarea rows={2} value={form.address} onChange={(e) => set("address", e.target.value)} />
+          <label>Order type</label>
+          <select value={form.type} onChange={(e) => set("type", e.target.value)}>
+            <option value="cod">Cash on Delivery (COD)</option>
+            <option value="adv">Advance Booking (pay advance)</option>
+          </select>
+          {hasCake ? <small>Your cart has a cake, so Advance Booking is needed.</small> : null}
+          <div style={{ display: form.type === "adv" ? "block" : "none" }}>
+            <label>Needed on (date)</label>
+            <input type="date" min={ymd(leadDays)} value={form.date} onChange={(e) => set("date", e.target.value)} />
+          </div>
+          <label>Notes (message on cake, allergies…)</label>
+          <textarea rows={2} value={form.notes} onChange={(e) => set("notes", e.target.value)} />
+          <button className="b" onClick={onPlace} disabled={placing}>{placing ? "Placing…" : "Place order"}</button>
+        </div>
+      </div>
+    </div>
+  );
+}
