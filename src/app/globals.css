@@ -11,17 +11,20 @@ header{position:sticky;top:env(safe-area-inset-top,0px);z-index:5;background:var
 body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);background:var(--card);z-index:10}
 .logo{display:flex;align-items:center;gap:8px;font-size:22px;font-weight:700;cursor:pointer}
 .logo img{width:38px;height:38px;border-radius:50%}
-nav{margin-left:auto;display:flex;gap:4px}
-nav a{padding:6px 12px;border-radius:99px;color:var(--ink);text-decoration:none;font-weight:700;font-size:14px}
+nav{margin-left:auto;display:flex;gap:4px;align-items:center}
+nav a{padding:6px 12px;border-radius:99px;color:var(--ink);text-decoration:none;font-weight:700;font-size:14px;display:inline-flex;align-items:center;gap:6px}
+nav a svg{flex:none;vertical-align:middle}
 nav a.on{background:var(--soft);color:var(--tx)}
 main{max-width:900px;margin:0 auto;padding:14px}
 .note{background:var(--sky);text-align:center;padding:6px;font-weight:700;font-size:13px}
 .hero{background:linear-gradient(135deg,var(--soft),var(--sky));border-radius:28px;padding:22px;display:flex;gap:14px;align-items:center;flex-wrap:wrap;border:2px solid var(--line)}
 .hero>div{flex:1 1 220px}.hero h1{font-size:36px;line-height:1.05}.hero p{margin:8px 0 14px}
 .hero img{width:130px;height:130px;border-radius:50%;box-shadow:0 6px 20px #8b7be855}
-.b{background:var(--pri2);color:#fff;border:0;border-radius:99px;padding:8px 16px;font:700 14px Quicksand,sans-serif;cursor:pointer;text-decoration:none;display:inline-block}
+.b{background:var(--pri2);color:#fff;border:0;border-radius:99px;padding:8px 16px;font:700 14px Quicksand,sans-serif;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;justify-content:center;gap:6px}
+.b svg{flex:none;vertical-align:middle}
 .b.o{background:var(--soft);color:var(--tx)}.b.d{background:#d9534f}
-h2{font-size:24px;margin:26px 0 10px}
+h2{font-size:24px;margin:26px 0 10px;display:flex;align-items:center;gap:8px}
+h2 svg{flex:none;vertical-align:middle}
 .g{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px}
 .pc,.box{background:var(--card);border:2px solid var(--line);border-radius:20px;padding:10px;display:flex;flex-direction:column;gap:3px}
 .box{padding:14px;margin-bottom:10px}
@@ -48,7 +51,7 @@ footer a{color:var(--tx);margin:0 8px;font-weight:700;text-decoration:none}
 .soc{display:flex;justify-content:center;gap:12px;margin:12px 0}
 .soc a{width:40px;height:40px;border-radius:50%;background:var(--soft);display:grid;place-items:center;margin:0}
 svg{width:20px;height:20px;stroke:var(--tx);fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
-.ic{width:1.1em;height:1.1em;vertical-align:-.18em;stroke:currentColor}.tile .ic{width:34px;height:34px;display:block;margin:0 auto 4px;stroke:var(--tx)}.pi .ic{width:46px;height:46px;stroke:var(--tx)}nav .ic{width:20px;height:20px}.nb{display:inline-grid;place-items:center;width:26px;height:26px;border-radius:50%;background:var(--pri2);color:#fff;font-weight:700;margin-right:6px}body,header,.box,.pc,.hero{transition:background .25s,color .25s}
+.ic{width:1.1em;height:1.1em;vertical-align:middle;flex:none;stroke:currentColor}.tile .ic{width:34px;height:34px;display:block;margin:0 auto 4px;stroke:var(--tx)}.pi .ic{width:46px;height:46px;stroke:var(--tx)}nav .ic{width:20px;height:20px}.nb{display:inline-grid;place-items:center;width:26px;height:26px;border-radius:50%;background:var(--pri2);color:#fff;font-weight:700;margin-right:6px}body,header,.box,.pc,.hero{transition:background .25s,color .25s}
 #t{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:9px 18px;border-radius:99px;font-weight:700;display:none;z-index:20}
 body{background-image:radial-gradient(var(--line) 1.3px,transparent 1.5px);background-size:24px 24px}
 header{border-radius:0 0 24px 24px;box-shadow:0 3px 0 var(--line)}.note{background:var(--pk);color:var(--ink)}
@@ -56,7 +59,6 @@ header{border-radius:0 0 24px 24px;box-shadow:0 3px 0 var(--line)}.note{backgrou
 .hero img{border:5px solid #fff;box-shadow:0 6px 0 var(--pk2)}
 .pc,.box,.tile{border-radius:26px;box-shadow:0 4px 0 var(--line)}.pc{position:relative;transition:transform .15s}.pc:hover{transform:translateY(-3px) rotate(-.6deg)}
 .pi{background:linear-gradient(135deg,var(--pk),var(--soft))}
-h2::before{content:"\273F ";color:var(--pk2)}
 .b{box-shadow:0 3px 0 #4c3fb0}.b.o{box-shadow:0 3px 0 var(--line)}.b.d{box-shadow:0 3px 0 #a33}.b:active{transform:translateY(2px);box-shadow:none}
 .chip{box-shadow:0 2px 0 var(--line)}
 .hrt{position:absolute;top:14px;right:14px;z-index:2;width:32px;height:32px;border-radius:50%;border:0;background:var(--card);display:grid;place-items:center;cursor:pointer;box-shadow:0 2px 0 var(--line);padding:0}
@@ -103,3 +105,54 @@ footer{padding:36px 24px}}
 .admin-wrap{max-width:900px;margin:0 auto}
 input[type=checkbox]{width:auto}
 .admin-login{max-width:420px;margin:40px auto}
+
+/* ── Icon + text alignment (11 Dec 2026 fix) ───────────────────────
+   Root cause of the desktop bug: inline SVGs sat on the text baseline,
+   so the cart / bag icon floated ABOVE its label. Every icon+text pair
+   is now a flex row with the icon centred on the text. */
+footer p{display:flex;align-items:center;justify-content:center;gap:6px}
+footer p svg{flex:none;vertical-align:middle}
+.sc .more{display:inline-flex;align-items:center;gap:4px}
+.sc .more svg{width:1em;height:1em;flex:none}
+.box.row .ic{flex:none}
+.sheet li .ic,.det .ic{flex:none}
+.hp svg,.soc svg,.wf svg,.hrt svg{flex:none}
+
+/* ── Loading skeleton (11 Dec 2026) ────────────────────────────────
+   Shown while /api/public/site loads, so the page never looks blank. */
+.skel{border-radius:12px;background:linear-gradient(90deg,var(--soft) 25%,var(--card) 50%,var(--soft) 75%);background-size:200% 100%;animation:skelShimmer 1.4s linear infinite}
+.skel-line{height:16px;margin:8px 0}
+.skel-title{height:34px;width:80%}
+.skel-short{width:55%}
+.skel-circle{width:130px;height:130px;border-radius:50%;flex:none}
+.skel-circle-sm{width:34px;height:34px;border-radius:50%;margin:0 auto}
+.skel-img{height:110px;border-radius:14px}
+.skel-hero{animation:heroIn .5s ease both}
+.skel-tile{justify-content:center}
+.skel-card{pointer-events:none}
+@keyframes skelShimmer{from{background-position:200% 0}to{background-position:-200% 0}}
+
+/* ── Landing-page animations — pure CSS only, no layout shift ──────
+   Same pastel look; disabled entirely for prefers-reduced-motion. */
+@keyframes heroIn{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:translateY(0)}}
+@keyframes cardIn{from{opacity:0;transform:translateY(12px) scale(.98)}to{opacity:1;transform:translateY(0) scale(1)}}
+@keyframes floatSoft{0%,100%{transform:translateY(0)}50%{transform:translateY(-6px)}}
+.hero{animation:heroIn .55s ease both}
+.hero img{animation:floatSoft 5s ease-in-out infinite}
+.bn{animation:heroIn .55s ease both}
+.bs .bi img{transition:opacity .4s ease}
+.g .pc{animation:cardIn .45s ease backwards}
+.g .pc:nth-child(2){animation-delay:.05s}
+.g .pc:nth-child(3){animation-delay:.1s}
+.g .pc:nth-child(4){animation-delay:.15s}
+.g .pc:nth-child(5){animation-delay:.2s}
+.g .pc:nth-child(6){animation-delay:.25s}
+.g .pc:nth-child(7){animation-delay:.3s}
+.g .pc:nth-child(8){animation-delay:.35s}
+.tile,.sc{animation:cardIn .45s ease backwards}
+.b{transition:transform .15s ease,box-shadow .15s ease}
+.b:hover{transform:translateY(-2px)}
+.pc{transition:transform .15s ease,box-shadow .15s ease}
+@media (prefers-reduced-motion:reduce){
+  *,*::before,*::after{animation:none!important;transition:none!important}
+}

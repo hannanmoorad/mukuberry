@@ -1,9 +1,12 @@
+import { stripEmoji } from "@/lib/strip-emoji";
+
 /**
  * Seed data — copied EXACTLY from the original single-file Mukuberry HTML
  * (seed() function). Prices, minimums, descriptions and settings are
  * unchanged, so the new app looks and sells identically to the old one.
  * The old hardcoded admin password is deliberately NOT here — the admin
  * password now lives only as a bcrypt hash in the database (see seed.ts).
+ * Emojis were removed from the seed (11 Dec 2026) — the site is emoji-free.
  */
 
 export const SEED_SETTINGS: Record<string, string> = {
@@ -12,7 +15,7 @@ export const SEED_SETTINGS: Record<string, string> = {
   heroTitle: "Sweet Treats, Happier Days",
   heroText:
     "Fudgy brownies, dreamy cakes & cosy cookies, baked fresh at home just for you.",
-  note: "✨ Something new is baking – Brownie Pops are here!",
+  note: "Something new is baking – Brownie Pops are here!",
   about:
     "Mukuberry is a small homemade bakery. Every order is baked fresh with real ingredients and a lot of love. Perfect for gifting, birthdays and mood boosters.",
   phone: "",
@@ -55,10 +58,22 @@ export const SEED_UPDATES = [
 
 /** Public fallback used ONLY when no DATABASE_URL is configured (dev preview). */
 export function seedPublicPayload() {
+  const settings: Record<string, string> = {};
+  for (const [k, v] of Object.entries(SEED_SETTINGS)) settings[k] = stripEmoji(v);
   return {
-    settings: SEED_SETTINGS,
-    products: SEED_PRODUCTS.map((p) => ({ ...p, image: null as string | null })),
+    settings,
+    products: SEED_PRODUCTS.map((p) => ({
+      ...p,
+      name: stripEmoji(p.name),
+      description: stripEmoji(p.description),
+      image: null as string | null,
+    })),
     banners: [] as { id: string; image: string; link: string; sort: number }[],
-    updates: SEED_UPDATES,
+    updates: SEED_UPDATES.map((u) => ({
+      ...u,
+      kind: stripEmoji(u.kind),
+      title: stripEmoji(u.title),
+      text: stripEmoji(u.text),
+    })),
   };
 }

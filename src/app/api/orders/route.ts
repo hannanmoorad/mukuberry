@@ -10,7 +10,7 @@ export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
 
 /**
- * Create an order. Prices, minimums and the cake → advance-booking rule
+ * Create an order. Prices, minimums and the cake to advance-booking rule
  * are enforced from the DATABASE — client-supplied prices are ignored.
  */
 export async function POST(req: Request) {
