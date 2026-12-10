@@ -21,7 +21,7 @@ export const SEED_SETTINGS: Record<string, string> = {
   phone: "",
   footerText: "© 2026 Mukuberry · Good Food, Good Mood",
   instagram: "https://instagram.com/mukuberry",
-  facebook: "",
+  facebook: "https://facebook.com/people/Mukuberry/61597137553644/",
   tiktok: "https://www.tiktok.com/@mukuberry01",
   orderEmail: "",
   guide: [
