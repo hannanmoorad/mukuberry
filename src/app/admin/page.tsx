@@ -187,6 +187,11 @@ export default function AdminPage() {
       .finally(() => setChecking(false));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+  /* Section switch must start at the top of the page. Without this,
+     the main scroll position carries over between sections, so the new
+     section's heading lands hidden under the sticky top bar (live bug
+     found 11 Dec 2026 on Products / Settings / Change password). */
+  useEffect(() => { window.scrollTo(0, 0); }, [tab]);
 
   const flash = (m: string) => {
     setMsg(m);
@@ -554,7 +559,7 @@ export default function AdminPage() {
                               </span>
                             </td>
                             <td>{CATN[p.category]}</td>
-                            <td><b>Rs. {p.price}</b></td>
+                            <td className="adm-num"><b>Rs. {p.price}</b></td>
                             <td>{p.minQty} {p.unit}</td>
                             <td>{p.visible ? <span className="adm-pill ok">Active</span> : <span className="adm-pill warn"><Icon n="ban" /> Hidden</span>}</td>
                             <td>
@@ -591,14 +596,14 @@ export default function AdminPage() {
                           <td>
                             <span className="adm-cell-main"><span><b>{stripEmoji(o.customerName)}</b><small>{o.phone}</small></span></span>
                           </td>
-                          <td>{fmtDateTime(o.createdAt)}</td>
+                          <td className="adm-num">{fmtDateTime(o.createdAt)}</td>
                           <td>{o.type === "cod" ? "COD" : `Advance · ${o.neededDate ?? ""}`}</td>
                           <td>
                             <select className="adm-status-select" value={o.status} onChange={(e) => setOrderStatus(o.id, e.target.value)}>
                               {STATUSES.map((s) => <option key={s}>{s}</option>)}
                             </select>
                           </td>
-                          <td><b>Rs. {o.total}</b></td>
+                          <td className="adm-num"><b>Rs. {o.total}</b></td>
                           <td>
                             <button className="b o adm-small" onClick={() => setOpenOrder(openOrder === o.id ? null : o.id)}>
                               {openOrder === o.id ? "Hide" : "Details"}
@@ -650,7 +655,7 @@ export default function AdminPage() {
                       <button className="b d adm-small" onClick={() => del("b", x.id)}>{confirmDelete === "b" + x.id ? "Sure?" : "Delete"}</button>
                     </span>
                   </div>
-                )) : <p className="adm-muted">No banners yet – the welcome card is showing on Home.</p>}
+                )) : <p className="adm-muted adm-empty">No banners yet – the welcome card is showing on Home.</p>}
               </div>
             </>
           )}
