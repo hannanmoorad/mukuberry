@@ -1,6 +1,21 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { stripEmoji } from "@/lib/strip-emoji";
+
+/* ── Icons (line SVG only — the admin panel is emoji-free) ────────── */
+const IC: Record<string, string> = {
+  lock: '<rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/>',
+  sliders: '<path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6"/>',
+  ban: '<circle cx="12" cy="12" r="10"/><path d="m4.9 4.9 14.2 14.2"/>',
+  note: '<path d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/>',
+  chevUp: '<path d="m18 15-6-6-6 6"/>',
+  chevDown: '<path d="m6 9 6 6 6-6"/>',
+  chevLeft: '<path d="m15 18-6-6 6-6"/>',
+};
+function Icon({ n }: { n: string }) {
+  return <svg className="ic" viewBox="0 0 24 24" dangerouslySetInnerHTML={{ __html: IC[n] ?? "" }} />;
+}
 
 /* ── Types ─────────────────────────────────────────────────────────── */
 type Product = {
@@ -164,7 +179,7 @@ export default function AdminPage() {
       else await api("/api/admin/products", { method: "POST", body: JSON.stringify(body) });
       setEdit(null);
       await loadAll();
-      flash("Saved ✓");
+      flash("Saved");
     } catch (err) {
       flash(err instanceof Error ? err.message : "Save failed");
     }
@@ -183,7 +198,7 @@ export default function AdminPage() {
   async function saveSite() {
     try {
       await api("/api/admin/settings", { method: "PUT", body: JSON.stringify(site) });
-      flash("Saved ✓");
+      flash("Saved");
     } catch (err) {
       flash(err instanceof Error ? err.message : "Save failed");
     }
@@ -194,7 +209,7 @@ export default function AdminPage() {
     await api("/api/admin/banners", { method: "POST", body: JSON.stringify({ image: bannerImg, link: bannerLink.trim() }) });
     setBannerImg(""); setBannerLink("");
     await loadAll();
-    flash("Banner added ✓");
+    flash("Banner added");
   }
 
   async function moveBanner(i: number, d: number) {
@@ -211,7 +226,7 @@ export default function AdminPage() {
     await api("/api/admin/updates", { method: "POST", body: JSON.stringify(uForm) });
     setUForm({ kind: "Update", title: "", text: "", date: new Date().toISOString().slice(0, 10) });
     await loadAll();
-    flash("Added ✓");
+    flash("Added");
   }
 
   async function setOrderStatus(id: string, status: string) {
@@ -227,7 +242,7 @@ export default function AdminPage() {
         body: JSON.stringify({ currentPassword: pw.current, newPassword: pw.next }),
       });
       setPw({ current: "", next: "", again: "" });
-      flash("Password changed ✓");
+      flash("Password changed");
     } catch (err) {
       flash(err instanceof Error ? err.message : "Change failed");
     }
@@ -239,7 +254,7 @@ export default function AdminPage() {
     return (
       <main>
         <div className="box admin-login">
-          <h2>🔒 Admin login</h2>
+          <h2><Icon n="lock" /> Admin login</h2>
           <form onSubmit={doLogin}>
             <label>Username</label>
             <input value={login.username} onChange={(e) => setLogin({ ...login, username: e.target.value })} autoComplete="username" />
@@ -249,7 +264,7 @@ export default function AdminPage() {
             <button className="b" type="submit">Login</button>
           </form>
           <p className="muted">Signed in for 12 hours. 5 wrong attempts lock login for 15 minutes.</p>
-          <p><a href="/">← Back to shop</a></p>
+          <p><a href="/"><Icon n="chevLeft" /> Back to shop</a></p>
         </div>
       </main>
     );
@@ -258,7 +273,7 @@ export default function AdminPage() {
   const tabs = ["products", "banners", "site", "updates", "orders"];
   return (
     <main className="admin-wrap">
-      <h2>⚙️ Admin panel</h2>
+      <h2><Icon n="sliders" /> Admin panel</h2>
       <p className="muted">Signed in as <b>{user}</b> · <a href="/">View shop</a></p>
       <div className="tabs">
         {tabs.map((x) => (
@@ -301,7 +316,7 @@ export default function AdminPage() {
           </div>
           {products.map((p) => (
             <div className="box row" key={p.id}>
-              <span>{p.visible ? "" : "🚫 "}<b>{p.name}</b> · Rs. {p.price} · Min {p.minQty} {p.unit}</span>
+              <span>{p.visible ? "" : <><Icon n="ban" /> </>}<b>{stripEmoji(p.name)}</b> · Rs. {p.price} · Min {p.minQty} {p.unit}</span>
               <span>
                 <button className="b o" onClick={() => startEdit(p)}>Edit</button>{" "}
                 <button className="b d" onClick={() => del("p", p.id)}>{confirmDelete === "p" + p.id ? "Sure?" : "Delete"}</button>
@@ -330,8 +345,8 @@ export default function AdminPage() {
             <div className="box row" key={x.id}>
               <img src={x.image} alt="" style={{ width: 120, height: 68, objectFit: "cover", borderRadius: 12 }} />
               <span>
-                <button className="b o" onClick={() => moveBanner(i, -1)}>↑</button>{" "}
-                <button className="b o" onClick={() => moveBanner(i, 1)}>↓</button>{" "}
+                <button className="b o" onClick={() => moveBanner(i, -1)} aria-label="Move up"><Icon n="chevUp" /></button>{" "}
+                <button className="b o" onClick={() => moveBanner(i, 1)} aria-label="Move down"><Icon n="chevDown" /></button>{" "}
                 <button className="b d" onClick={() => del("b", x.id)}>{confirmDelete === "b" + x.id ? "Sure?" : "Delete"}</button>
               </span>
             </div>
@@ -382,7 +397,7 @@ export default function AdminPage() {
           </div>
           {updates.map((u) => (
             <div className="box row" key={u.id}>
-              <span><b>{u.kind}:</b> {u.title}</span>
+              <span><b>{stripEmoji(u.kind)}:</b> {stripEmoji(u.title)}</span>
               <button className="b d" onClick={() => del("u", u.id)}>{confirmDelete === "u" + u.id ? "Sure?" : "Delete"}</button>
             </div>
           ))}
@@ -398,13 +413,13 @@ export default function AdminPage() {
                 {STATUSES.map((s) => <option key={s}>{s}</option>)}
               </select>
             </div>
-            {o.customerName} · {o.phone}<br />
-            {o.address}<br />
+            {stripEmoji(o.customerName)} · {o.phone}<br />
+            {stripEmoji(o.address)}<br />
             <b>{o.type === "cod" ? "COD" : "Advance booking for " + (o.neededDate ?? "")}</b><br />
-            {o.items.map((i) => `${i.name} × ${i.qty}`).join(", ")}
-            {o.notes ? <><br />📝 {o.notes}</> : null}
+            {o.items.map((i) => `${stripEmoji(i.name)} × ${i.qty}`).join(", ")}
+            {o.notes ? <><br /><Icon n="note" /> {stripEmoji(o.notes)}</> : null}
             <br />
-            <small className="muted">{o.mailSent ? "Order email sent ✓" : "Order email not sent (check order email setting)"} · {new Date(o.createdAt).toLocaleString()}</small>
+            <small className="muted">{o.mailSent ? "Order email sent" : "Order email not sent (check order email setting)"} · {new Date(o.createdAt).toLocaleString()}</small>
             <br />
             <button className="b d" onClick={() => del("o", o.id)}>{confirmDelete === "o" + o.id ? "Sure?" : "Delete"}</button>
           </div>
