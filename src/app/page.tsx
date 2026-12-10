@@ -312,7 +312,13 @@ export default function Home() {
   }
 
   const note = (s.note ?? "").trim();
-  const handle = (u: string) => "@" + u.replace(/\/+$/, "").split("?")[0].split("/").pop()?.replace(/^@/, "");
+  // Facebook /people/<name>/<numeric-id> URLs end in a numeric id, so use
+  // the last non-numeric segment (e.g. "Mukuberry" -> "@Mukuberry").
+  const handle = (u: string) => {
+    const parts = u.replace(/\/+$/, "").split("?")[0].split("/").filter(Boolean);
+    const name = [...parts].reverse().find((p) => !/^\d+$/.test(p) && p !== "people" && !p.startsWith("profile.php")) ?? parts[parts.length - 1];
+    return "@" + (name ?? "").replace(/^@/, "");
+  };
   const socials = (["instagram", "tiktok", "facebook"] as const).filter((k) => s[k]);
 
   return (
