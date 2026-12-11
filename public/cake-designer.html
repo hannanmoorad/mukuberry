@@ -1,0 +1,183 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Mukuberry Live Cake Designer</title>
+<meta name="claude:search" content="A live cake designer: pick shape, tiers, flavour, filling, chocolate drip, toppings, candles and a name, and watch the cake preview change instantly. Includes a slice view and a copyable order summary.">
+<link href="https://fonts.googleapis.com/css2?family=Quicksand:wght@500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light;--bg:#f4f2ff;--card:#ffffff;--ink:#3b2f4a;--mut:#8a7aa8;--line:#ddd6fb;--acc:#6c5ce0;--stage:#ece8ff}
+*{box-sizing:border-box}body{margin:0;min-height:100vh;background:radial-gradient(#ffffff55 1px,transparent 1.5px) 0 0/14px 14px,linear-gradient(180deg,var(--bg),#f7f6f0 75%);color:var(--ink);font:500 14px Quicksand,system-ui,sans-serif}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+header{background:var(--card);border-bottom:2px dashed var(--line);padding:12px 16px;margin-bottom:12px}.in{max-width:1036px;margin:auto}h1{margin:0;font:700 24px Quicksand,sans-serif;color:var(--acc)}header p{margin:2px 0 0;color:var(--mut)}
+main{max-width:1060px;margin:auto;padding:0 12px 24px;display:grid;gap:12px}
+.stage{position:sticky;top:0;z-index:2;background:radial-gradient(circle at 50% 30%,var(--card),var(--stage));border-radius:20px;border:1px solid var(--line);padding:6px}
+#cake{display:block;width:100%;height:44vh;min-height:260px}
+.btns{display:flex;gap:6px;flex-wrap:wrap;justify-content:center;padding:4px}
+@media(min-width:820px){main{grid-template-columns:1fr 1fr;align-items:start}.stage{top:12px}#cake{height:66vh}}
+.flame{animation:f .5s infinite alternate;transform-box:fill-box;transform-origin:bottom}@keyframes f{to{transform:scale(.85,1.18)}}
+</style>
+
+<main>
+<section class="stage">
+<svg id="cake" viewBox="0 0 400 450" role="img" aria-label="Live cake preview"></svg>
+<div class="btns"><button class="chip" id="sliceBtn">View slice</button><button class="chip" id="blow">Blow out candles</button></div>
+</section>
+<section>
+<style>
+.group{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:10px 12px;margin-bottom:8px}
+.group h2{font-size:13px;margin:0 0 7px}.row{display:flex;gap:6px;flex-wrap:wrap}
+.chip{font:700 13px Quicksand,sans-serif;border:1.5px solid var(--line);background:var(--card);color:var(--ink);border-radius:99px;padding:7px 12px;cursor:pointer}
+.chip[aria-pressed=true]{background:var(--acc);border-color:var(--acc);color:#fff}
+.sw{margin:0;padding:0;width:34px;height:34px;border-radius:50%;border:2px solid var(--line);cursor:pointer}.sw[aria-pressed=true]{outline:3px solid var(--acc);outline-offset:2px}
+input{width:100%;font:700 15px Quicksand,sans-serif;padding:9px 11px;border-radius:10px;border:1.5px solid var(--line);background:transparent;color:var(--ink);margin-bottom:6px}
+pre{white-space:pre-wrap;margin:0 0 8px;font:600 13px/1.6 Quicksand,sans-serif}
+</style>
+<div class="group"><h2>Name and message</h2>
+<input id="name" maxlength="18" value="Sara" aria-label="Name" placeholder="Name">
+<input id="msg" maxlength="22" value="Happy Birthday" aria-label="Message" placeholder="Message">
+<input id="num" maxlength="2" value="21" inputmode="numeric" aria-label="Number cake digits" placeholder="Digits for number cake (e.g. 21)"></div>
+<div id="controls"></div>
+<div class="group"><h2>Order summary</h2><pre id="summary"></pre><button class="chip" id="copy">Copy order</button> <button class="chip" id="reset">Reset</button></div>
+</section>
+</main>
+<script>
+const O={
+shape:['Shape',['Round','Square','Heart','Number']],
+tiers:['Tiers',['1','2','3']],
+size:['Size',['Small','Medium','Large']],
+flavour:['Sponge flavour',['Chocolate','Vanilla','Red Velvet','Lotus','Coffee']],
+filling:['Filling',['Choco Ganache','Cream','Strawberry','Nutella']],
+frost:['Cake colour',['Chocolate','Periwinkle','Pink','Sky','Aqua','Coral','Gold','White','Lavender'],1],
+ink:['Message colour',['White','Navy','Pink','Periwinkle','Sky','Terracotta'],1],
+drip:['Drip',['Dark Choco','Milk Choco','White Choco','Caramel','Pink','None']],
+top:['Toppings',['Strawberries','Cherries','Choco shards','Truffles','Macarons','Sprinkles']],
+candles:['Candles',['0','1','3','5','7']]};
+const C={'Chocolate':'#7a4326','Dark Choco':'#3b1d12','Milk Choco':'#8a5231','White Choco':'#fff1d6','Vanilla':'#fbeabf','Pink':'#f4b2da','Periwinkle':'#8fa8ee','Sky':'#86d3ee','Aqua':'#90d5d3','Coral':'#f6b0b0','Gold':'#edd093','White':'#fbfaf5','Lavender':'#c4c3f3','Navy':'#30315e','Terracotta':'#df8d68','Caramel':'#c9822c','Red Velvet':'#a81f35','Lotus':'#c98b4b','Coffee':'#8b6244','Choco Ganache':'#2a1108','Cream':'#fff6e6','Strawberry':'#e8506e','Nutella':'#5a2d18'};
+const SP={...C,'Chocolate':'#8a5030','Vanilla':'#f1d28c'};
+const DEF={shape:'Round',tiers:'2',size:'Medium',flavour:'Chocolate',filling:'Choco Ganache',frost:'Chocolate',ink:'White',drip:'Dark Choco',top:['Strawberries','Choco shards'],candles:'5',name:'Sara',msg:'Happy Birthday',num:'21'};
+let S={...DEF,top:[...DEF.top]},lit=true,slice=false;
+try{const x=JSON.parse(localStorage.getItem('mkb2'));if(x&&Array.isArray(x.top))S={...S,...x}}catch(e){}
+const $=id=>document.getElementById(id);
+
+for(const [k,[title,vals,sw]] of Object.entries(O)){
+ const g=document.createElement('div');g.className='group';g.innerHTML=`<h2>${title}</h2><div class="row"></div>`;
+ for(const v of vals){const b=document.createElement('button');b.dataset.k=k;b.dataset.v=v;
+  if(sw){b.className='sw';b.style.background=C[v];b.title=v;b.setAttribute('aria-label',v)}else{b.className='chip';b.textContent=v}
+  b.onclick=()=>{if(k==='top')S.top=S.top.includes(v)?S.top.filter(t=>t!==v):[...S.top,v];else S[k]=v;if(k==='candles')lit=true;render()};
+  g.lastChild.appendChild(b)}
+ if(k==='frost'||k==='ink'){const c=document.createElement('input');c.type='color';c.id=k+'Custom';c.className='sw';c.title='Custom colour';c.setAttribute('aria-label','Custom '+title);c.value=k==='ink'?'#ffffff':'#1d4ed8';c.oninput=()=>{S[k]=c.value;slice=false;render()};g.lastChild.appendChild(c)}
+ $('controls').appendChild(g)}
+
+const shade=(h,a)=>'#'+[1,3,5].map(i=>Math.max(0,Math.min(255,parseInt(h.substr(i,2),16)+a)).toString(16).padStart(2,'0')).join('');
+const col=v=>C[v]||v;
+const rnd=i=>{const x=Math.sin(i*91.7)*43758.5;return x-Math.floor(x)};
+const esc=s=>s.replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+
+// Top-view outline of each shape (radius 1)
+function outline(shape,n=90){const p=[];
+ for(let i=0;i<n;i++){const t=i/n*Math.PI*2;let x=Math.cos(t),y=Math.sin(t);
+  if(shape==='Square'){const a=t-.38,m=.86/Math.max(Math.abs(Math.cos(a)),Math.abs(Math.sin(a)));x*=m;y*=m}
+  if(shape==='Heart'){x=Math.pow(Math.sin(t),3)*1.08;y=-(13*Math.cos(t)-5*Math.cos(2*t)-2*Math.cos(3*t)-Math.cos(4*t))/15-.12}
+  p.push([x,y])}
+ return p}
+const DIG={0:[[50,5],[85,30],[85,110],[50,135],[15,110],[15,30],[50,5]],1:[[22,32],[55,5],[55,135]],2:[[15,30],[40,5],[75,12],[85,45],[15,135],[88,135]],3:[[15,10],[80,10],[45,60],[85,90],[75,125],[45,136],[15,120]],4:[[68,135],[68,5],[10,95],[92,95]],5:[[82,6],[22,6],[18,65],[65,58],[85,95],[65,134],[15,125]],6:[[75,8],[35,40],[15,95],[40,135],[75,125],[85,95],[60,70],[18,85]],7:[[12,8],[85,8],[40,135]],8:[[50,68],[20,40],[50,5],[80,40],[50,68],[15,102],[50,135],[85,102],[50,68]],9:[[82,55],[40,70],[15,42],[35,8],[70,8],[85,40],[75,95],[30,135]]};
+
+function plan(){ // list of tiers: {d: path, w: stroke width, rim, front, h}
+ const f={Small:.82,Medium:.93,Large:1.02}[S.size];
+ if(S.shape==='Number'){
+  const ds=(S.num.replace(/\D/g,'')||'1').split('').slice(0,2),k=(ds.length>1?1.3:1.55)*f,gap=108;
+  let d='',rim=[],front=[];
+  ds.forEach((n,j)=>{const pts=DIG[n].map(([x,y])=>[(x-50+(j-(ds.length-1)/2)*gap)*k,(y-70)*k]);
+   d+='M'+pts.join('L');
+   for(let i=1;i<pts.length;i++){const [a,b]=[pts[i-1],pts[i]],len=Math.hypot(b[0]-a[0],b[1]-a[1]);
+    for(let s=0;s<len;s+=15){const q=[a[0]+(b[0]-a[0])*s/len,a[1]+(b[1]-a[1])*s/len];rim.push(q);front.push([q[0],q[1]+12*k])}}});
+  return[{d,w:27*k,rim,front,h:62}]}
+ const sc={1:[1],2:[1,.68],3:[1,.73,.48]}[S.tiers];
+ return sc.map(s=>{const R=150*f*s,p=outline(S.shape).map(([x,y])=>[x*R,y*R]);
+  const front=p.filter((q,i)=>{const a=p[(i+89)%90],b=p[(i+1)%90];return b[0]-a[0]<-.5});
+  return{d:'M'+p.join('L')+'Z',w:0,rim:p.map(([x,y])=>[x*.8,y*.8]),front:front.filter((_,i)=>i%3===0),h:{1:112,2:84,3:70}[S.tiers],R}})}
+
+let SQ=.44;
+const layer=(t,y,color,extra=0)=>`<path d="${t.d}" transform="translate(200 ${y}) scale(1 ${SQ})" fill="${t.w?'none':color}" stroke="${t.w?color:'none'}" stroke-width="${t.w?t.w+extra:0}" stroke-linecap="round" stroke-linejoin="round"/>`;
+
+function topping(type,x,y,i){const g=`<g transform="translate(${x} ${y})">`;
+ if(type==='Strawberries')return g+`<path d="M0 5C-14-4-12-18 0-16C12-18 14-4 0 5Z" fill="#e0243f"/><path d="M-7-16L0-12L7-16L0-20Z" fill="#3c9a45"/><circle cx="-4" cy="-8" r="1" fill="#ffd86b"/><circle cx="4" cy="-5" r="1" fill="#ffd86b"/></g>`;
+ if(type==='Cherries')return g+`<path d="M0-12Q3-24 10-27" stroke="#4d7a2a" stroke-width="2" fill="none"/><circle cy="-6" r="8" fill="#b3122f"/><circle cx="-3" cy="-9" r="2.2" fill="#fff" opacity=".7"/></g>`;
+ if(type==='Choco shards')return g+`<path d="M-7 3L${-2+rnd(i)*6} -30L9 1Z" fill="#3b1d12"/><path d="M-1-3L${rnd(i)*5} -24" stroke="#8a5231" stroke-width="2"/></g>`;
+ if(type==='Truffles')return g+`<circle cy="-6" r="9" fill="#4a2414"/><path d="M-6-9Q0-3 6-10" stroke="#e8c48a" stroke-width="2" fill="none"/></g>`;
+ const mc=['#f4b2da','#c4c3f3','#90d5d3','#edd093'][i%4];
+ return g+`<ellipse cy="-4" rx="12" ry="6" fill="${mc}"/><rect x="-11" y="-7" width="22" height="4" rx="2" fill="#fff4dd"/><ellipse cy="-10" rx="12" ry="6" fill="${mc}"/></g>`}
+
+function drawCake(){
+ SQ=S.shape==='Number'?.74:.44;
+ const T=plan(),frost=col(S.frost),sp=SP[S.flavour],fill=C[S.filling],drip=C[S.drip];
+ let h='<ellipse cx="200" cy="390" rx="192" ry="52" fill="#000" opacity=".12"/><ellipse cx="200" cy="376" rx="190" ry="62" fill="#c9ccdf"/><ellipse cx="200" cy="370" rx="190" ry="62" fill="#fafaff"/>';
+ let base=S.shape==='Number'?302:358;
+ T.forEach((t,n)=>{const H=t.h,top=base-H;
+  for(let z=0;z<=H;z+=2){const r=z/H;
+   let c=frost;
+   if(r<.07)c=shade(frost,-45);else if((r>.2&&r<.29)||(r>.55&&r<.64))c=fill;else if(r>.12&&r<.74)c=sp;
+   h+=layer(t,base-z,shade(c,r>.97?0:-22))}
+  h+=layer(t,top,shade(frost,18));
+  if(S.drip!=='None'){
+   h+=layer(t,top,drip,-5);
+   t.front.forEach(([x,y],i)=>{const px=200+x,py=top+y*SQ,len=10+rnd(i+n*31)*H*.52;
+    h+=`<path d="M${px} ${py-1}v${len}" stroke="${drip}" stroke-width="${8+rnd(i*3)*4}" stroke-linecap="round"/><path d="M${px-2} ${py+4}v${len*.5}" stroke="#fff" stroke-width="1.5" opacity=".25" stroke-linecap="round"/>`});
+   h+=layer(t,top-1,shade(drip,14),-14)}
+  // toppings: decorate the rim; skip the part hidden by the next tier
+  const kinds=S.top.filter(k=>k!=='Sprinkles');
+  const step=S.shape==='Number'?2:6;
+  const spots=t.rim.filter((_,i)=>i%step===0).map((p,i)=>({p,i})).sort((a,b)=>a.p[1]-b.p[1]);
+  const nextR=T[n+1]?T[n+1].R:0;
+  if(S.top.includes('Sprinkles'))for(let i=0;i<70;i++){const [x,y]=t.rim[Math.floor(rnd(i+n)*t.rim.length)],m=t.w?1:.55+rnd(i*7)*.55;
+   if(nextR&&Math.hypot(x*m,y*m)<nextR)continue;
+   h+=`<rect x="${200+x*m+(t.w?rnd(i*5)*16-8:0)}" y="${top+y*m*SQ}" width="7" height="2.6" rx="1.3" fill="${['#ff5d8f','#ffd23f','#4cc9f0','#80ed99','#fff'][i%5]}" transform="rotate(${rnd(i*11)*180} ${200+x*m} ${top+y*m*SQ})"/>`}
+  const tops=kinds.length?spots.map(({p,i})=>topping(kinds[i%kinds.length],200+p[0],top+p[1]*SQ,i)):[];
+  if(!T[n+1]){
+   h+=tops.join('');
+   const N=+S.candles;
+   for(let i=0;i<N;i++){let x=200+(i-(N-1)/2)*17,y=top+(i%2?5:-3);
+    if(t.w){const q=t.rim[Math.floor((i+.5)*t.rim.length/N)];x=200+q[0];y=top+q[1]*SQ}
+    h+=`<rect x="${x-3}" y="${y-36}" width="6" height="36" rx="2" fill="${['#ff7aa8','#6aa8ff','#ffd23f'][i%3]}"/><path d="M${x-3} ${y-28}l6-5M${x-3} ${y-16}l6-5" stroke="#fff" stroke-width="2"/><path d="M${x} ${y-36}v-5" stroke="#333"/>`;
+    h+=lit?`<g class="flame"><path d="M${x} ${y-55}q9 11 0 15q-9-4 0-15Z" fill="#ffb11f"/><circle cx="${x}" cy="${y-44}" r="2.5" fill="#fff3b0"/></g>`:`<path d="M${x} ${y-43}q-6-7 0-13t0-13" stroke="#999" fill="none" opacity=".7"/>`}
+  }else h+=tops.filter((_,j)=>Math.hypot(...spots[j].p)>T[n+1].R*1.02).join('');
+  base=top});
+ // chocolate name plaque in front
+ const text=(s,y,size)=>`<text x="200" y="${y}" text-anchor="middle" font-family="Quicksand,sans-serif" font-size="${Math.min(size,330/Math.max(s.length,1))}" fill="${col(S.ink)}">${esc(s)}</text>`;
+ if(S.name||S.msg)h+=`<g><rect x="95" y="376" width="210" height="66" rx="14" fill="${['White','Pink','Sky'].includes(S.ink)?'#1d4ed8':'#fcfaf2'}" stroke="#1d4ed8" stroke-width="5"/>${text(S.msg,401,18)}${text(S.name,432,28)}</g>`;
+ return h}
+
+function drawSlice(){
+ const f=col(S.frost),sp=SP[S.flavour],fl=C[S.filling],d=S.drip==='None'?f:C[S.drip];
+ let h=`<ellipse cx="200" cy="360" rx="180" ry="45" fill="#fafaff"/><path d="M70 150L250 100L350 140L170 200Z" fill="${d}"/><path d="M170 200L350 140V300L170 365Z" fill="${shade(f,-30)}"/><path d="M70 150L170 200V365L70 310Z" fill="${f}"/>`;
+ const band=(a,b,c)=>`<path d="M76 ${153+a}L164 ${197+a}V${197+b}L76 ${153+b}Z" fill="${c}"/>`;
+ [[10,52,sp],[52,66,fl],[66,108,sp],[108,122,fl],[122,155,sp]].forEach(x=>h+=band(...x));
+ for(let i=0;i<30;i++)h+=`<circle cx="${82+rnd(i)*76}" cy="${170+rnd(i)*40+(i%3)*50}" r="${1+rnd(i*3)*2}" fill="${shade(sp,-30)}"/>`;
+ S.top.forEach((t,i)=>{if(t!=='Sprinkles')h+=topping(t,150+i*38,168-i*9,i)});
+ return h+`<text x="200" y="425" text-anchor="middle" font-family="Quicksand,sans-serif" font-size="20" fill="currentColor">${esc(S.flavour)} + ${esc(S.filling)}</text>`}
+
+const summary=()=>`Cake: ${S.size} ${S.shape}${S.shape==='Number'?' '+S.num:', '+S.tiers+' tier'}\nSponge: ${S.flavour} | Filling: ${S.filling}\nCake colour: ${S.frost} | Drip: ${S.drip}\nToppings: ${S.top.join(', ')||'None'}\nCandles: ${S.candles}\nMessage: ${S.msg} ${S.name} (${S.ink})`;
+
+function render(){
+ $('cake').innerHTML=slice?drawSlice():drawCake();
+ $('summary').textContent=summary();
+ document.querySelectorAll('[data-k]').forEach(b=>{const k=b.dataset.k;b.setAttribute('aria-pressed',k==='top'?S.top.includes(b.dataset.v):S[k]===b.dataset.v);b.disabled=k==='tiers'&&S.shape==='Number';b.style.opacity=b.disabled?.4:1});
+ $('sliceBtn').textContent=slice?'View full cake':'View slice';
+ $('blow').textContent=lit?'Blow out candles':'Light candles';
+ try{localStorage.setItem('mkb2',JSON.stringify(S))}catch(e){}}
+
+['name','msg','num'].forEach(id=>{const el=$(id);el.value=S[id];el.oninput=()=>{S[id]=el.value;if(id==='num')S.shape='Number';slice=false;render()}});
+$('sliceBtn').onclick=()=>{slice=!slice;render()};
+$('blow').onclick=()=>{lit=!lit;slice=false;render()};
+$('copy').onclick=async()=>{try{await navigator.clipboard.writeText(summary());$('copy').textContent='Copied'}catch(e){$('copy').textContent='Select the text to copy'}setTimeout(()=>$('copy').textContent='Copy order',2000)};
+$('reset').onclick=()=>{S={...DEF,top:[...DEF.top]};lit=true;slice=false;['name','msg','num'].forEach(id=>$(id).value=S[id]);render()};
+render();
+</script>
+</body>
+</html>
