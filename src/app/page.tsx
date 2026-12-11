@@ -892,62 +892,7 @@ export default function Home() {
               <h2><Icon n="cake" /> Design your cake</h2>
               <p className="cdnote">Pick your dream cake below. This sends an enquiry — your cake is confirmed only after the bakery replies and confirms price and date. Reference photo? Send it on WhatsApp with your enquiry.</p>
               <iframe src="/cake-designer.html" title="Live cake designer" className="cdframe" loading="lazy" />
-              <div className="cdlayout">
-                <div className="box">
-                  {chips("Shape", "shape", ["Round", "Square", "Heart", "Number"])}
-                  {chips("Size", "size", ["Small", "Medium", "Large"], "Final size confirmed by bakery. General serving guide: Small ~4-6, Medium ~8-12, Large ~15-20 people.")}
-                  {chips("Flavour (request)", "flavour", ["Chocolate", "Vanilla", "Red Velvet", "Lotus", "Coffee", "Other"], "Flavours are requests, confirmed by the bakery.")}
-                  {chips("Filling", "filling", ["None", "Chocolate", "Cream", "Fruit", "Other"])}
-                  {chips("Frosting", "frosting", ["Buttercream", "Whipped cream", "Fondant", "Bakery choice"])}
-                  <div className="cdfield"><label>Cake colour</label>
-                    <div className="cdsw">{colours.map(([n, v]) => <button key={v} title={n} aria-label={n} className={design.colour === v ? "on" : ""} style={{ background: v }} onClick={() => set("colour", v)} />)}</div>
-                  </div>
-                  <div className="cdfield"><label>Message on cake</label>
-                    <input className="cdinput" maxLength={40} value={design.message} placeholder="e.g. Happy Birthday Sara" onChange={(e) => set("message", e.target.value)} />
-                  </div>
-                  <div className="cdfield"><label>Message colour</label>
-                    <div className="cdsw">{["#ffffff", "#3b2f4a", "#ff9ec4", "#a79af3", "#83bdc9", "#e8a56e"].map((v) => <button key={v} aria-label={`Message colour ${v}`} className={design.messageColour === v ? "on" : ""} style={{ background: v }} onClick={() => set("messageColour", v)} />)}</div>
-                  </div>
-                  {chips("Topper", "topper", ["None", "Happy Birthday", "Name topper", "Bakery choice"])}
-                  {chips("Candles", "candles", ["None", "Standard", "Sparkler", "Number"])}
-                  {chips("Sprinkles", "sprinkles", ["None", "Pastel sprinkles", "Chocolate sprinkles"])}
-                  <div className="cdfield"><label>Theme</label>
-                    <input className="cdinput" maxLength={80} value={design.theme} placeholder="e.g. cartoon, floral" onChange={(e) => set("theme", e.target.value)} />
-                  </div>
-                  <div className="cdfield"><label>Your budget (Rs., optional)</label>
-                    <input className="cdinput" type="number" min="1" value={design.budget} placeholder="Bakery confirms final price" onChange={(e) => set("budget", e.target.value)} />
-                  </div>
-                  <div className="cdfield"><label>Date needed</label>
-                    <input className="cdinput" type="date" min={ymd(leadDays)} value={design.dateNeeded} onChange={(e) => set("dateNeeded", e.target.value)} />
-                    <small className="cdnote">At least {leadDays} days ahead. Bakery confirms availability.</small>
-                  </div>
-                </div>
-                <div>
-                  <div className="box cdpreview">
-                    <div className="cdstage">
-                      {design.topper !== "None" ? <div className="cdtopper">{design.topper}</div> : null}
-                      <div className={`cdcake ${design.shape.toLowerCase()}`}>
-                        <div className="cdtop" style={{ background: design.colour }}>{design.sprinkles !== "None" ? <span className="cdspr"><i /><i /><i /><i /><i /></span> : null}</div>
-                        <div className="cdbody" style={{ background: design.colour }} />
-                      </div>
-                      <div className="cdmsg" style={{ color: design.messageColour }}>{design.message || "Your message here"}</div>
-                    </div>
-                    <small className="cdnote">Illustrative preview only — final cake may vary.</small>
-                  </div>
-                  <div className="box">
-                    <h3>Design summary</h3>
-                    {summary.map(([a, b]) => <div className="cdrow" key={a}><span>{a}</span><b>{b}</b></div>)}
-                    <div className="pdacts">
-                      <button className="b o" onClick={() => { try { localStorage.setItem("mukuberry_cake_design", JSON.stringify(design)); showToast("Design saved"); } catch { showToast("Could not save"); } }}>Save design</button>
-                      <button className="b o" onClick={() => { setDesign({ shape: "Round", size: "Medium", flavour: "Chocolate", filling: "None", frosting: "Buttercream", colour: "#c9b8f5", message: "", messageColour: "#ffffff", topper: "None", candles: "None", sprinkles: "None", theme: "", budget: "", dateNeeded: "" }); try { localStorage.removeItem("mukuberry_cake_design"); } catch { /* ignore */ } }}>Clear</button>
-                    </div>
-                    {wa ? (
-                      design.dateNeeded ? <a className="b pdwa" href={`${wa}${wa.includes("?") ? "&" : "?"}text=${encodeURIComponent(waText)}`} target="_blank" rel="noopener"><SocIcon n="whatsapp" /> Send design on WhatsApp</a>
-                      : <p className="cdnote">Select your date needed to send the enquiry.</p>
-                    ) : <p className="cdnote">WhatsApp enquiries are unavailable right now.</p>}
-                  </div>
-                </div>
-              </div>
+              {wa ? <a className="b pdwa" href={`${wa}${wa.includes("?") ? "&" : "?"}text=${encodeURIComponent("Hello Mukuberry! I designed a cake on your website and would like to enquire. I will paste my design summary here.")}`} target="_blank" rel="noopener"><SocIcon n="whatsapp" /> Send design on WhatsApp</a> : null}
             </>
           );
         })() : page.startsWith("product/") ? (() => {
