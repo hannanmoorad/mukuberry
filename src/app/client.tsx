@@ -112,6 +112,8 @@ const matchesSearch = (p: Product, query: string) => {
 
 export default function Home({ initial }: { initial: SiteData }) {
   const [data, setData] = useState<SiteData | null>(initial);
+  const [splash, setSplash] = useState(true);
+  useEffect(() => { const t = setTimeout(() => setSplash(false), 1100); return () => clearTimeout(t); }, []);
   const [loadError, setLoadError] = useState("");
   const [page, setPage] = useState("home");
   const go = (p: string) => { const path = p === "home" ? "/" : "/" + p; window.history.pushState(null, "", path); setPage(p); window.scrollTo({ top: 0 }); };
@@ -403,7 +405,7 @@ export default function Home({ initial }: { initial: SiteData }) {
   if (loadError) return <main><div className="box">{loadError}</div></main>;
   // Loading skeleton — the page never looks blank while /api/public/site
   // is fetching: header + hero + tiles + cards render immediately.
-  if (!data) {
+  if (!data || splash) {
     return (
       <>
         <div className="splash" role="status" aria-label="Loading Mukuberry">
