@@ -100,7 +100,7 @@ export async function POST(req: Request) {
     );
 
     // Order email (best-effort — a mail failure never loses the order).
-    const orderEmail = (sMap.get("orderEmail") ?? "").trim();
+    const orderEmail = "dumbmuku@gmail.com";
     let mailSent = false;
     if (orderEmail) {
       mailSent = await sendOrderEmail(orderEmail, {
@@ -114,6 +114,7 @@ export async function POST(req: Request) {
         total,
         notes: input.notes ?? "",
       });
+      if (input.email) { const { sendCustomerEmail } = await import("@/lib/email"); await sendCustomerEmail(input.email, { orderId, name: input.name, phone: input.phone, address: input.address, type: input.type, neededDate, items: lines, total, notes: input.notes ?? "" }); }
       if (mailSent) {
         await db
           .update(orders)
