@@ -376,3 +376,112 @@ footer p svg{flex:none;vertical-align:middle}
 @media (prefers-reduced-motion:reduce){
   .page-anim{animation:none}
 }
+
+/* ── 1000-ideas batch 41–60 Search/Filters/Sort (ChatGPT draft, adapted) ── */
+.searchbox{position:relative;display:flex;align-items:center;gap:10px;background:var(--card);border:2px solid var(--line);border-radius:16px;padding:0 14px;height:52px;margin:8px 0 12px;z-index:5}
+.searchbox:focus-within{border-color:var(--pri)}
+.searchbox .ic{width:20px;height:20px;stroke:var(--pri2);flex:none}
+.searchbox input{flex:1;min-width:0;border:0;outline:0;background:none;color:var(--ink);font:600 14px Quicksand,sans-serif;height:100%}
+.searchx{width:28px;height:28px;border:0;border-radius:50%;background:var(--soft);color:var(--ink);font-size:18px;cursor:pointer;flex:none}
+.searchdrop{position:absolute;top:calc(100% + 8px);left:0;right:0;background:var(--card);border:2px solid var(--line);border-radius:16px;box-shadow:0 12px 32px #3b2f4a22;padding:12px;max-height:320px;overflow:auto}
+.sd-sec+.sd-sec{margin-top:12px;padding-top:10px;border-top:1px solid var(--soft)}
+.sd-head{display:flex;justify-content:space-between;align-items:center;font-size:12px;font-weight:800;margin-bottom:8px}
+.sd-head button{border:0;background:none;color:var(--pri2);font:700 11px Quicksand,sans-serif;cursor:pointer}
+.sd-item{width:100%;display:flex;justify-content:space-between;gap:10px;padding:10px;border:0;border-radius:10px;background:none;color:var(--ink);font:700 13px Quicksand,sans-serif;text-align:left;cursor:pointer}
+.sd-item:hover{background:var(--soft)}
+.sd-item small{color:var(--pri2)}
+.sd-chips{display:flex;flex-wrap:wrap;gap:7px}
+.sd-chips button{padding:7px 12px;border:1px solid var(--line);border-radius:99px;background:var(--pk);color:var(--ink);font:700 11px Quicksand,sans-serif;cursor:pointer}
+.sd-empty{padding:14px;text-align:center;opacity:.65;font-size:12px}
+.shopbar{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin-top:10px}
+.shopbar .cats{margin:0}
+.sortsel{display:inline-flex;align-items:center;gap:8px;font-size:12px;font-weight:800}
+.sortsel select{min-height:36px;border:2px solid var(--line);border-radius:12px;background:var(--card);color:var(--ink);font:700 12px Quicksand,sans-serif;padding:6px 10px;cursor:pointer}
+.rescount{margin:14px 0 0;font-size:12px;opacity:.75}
+.rescount b{color:var(--pri2)}
+.noresults{text-align:center;margin-top:12px}
+
+/* ── 1000-ideas batch 61–80 Product Card (ChatGPT draft, adapted) ── */
+.pc{position:relative}
+.pc .shr{position:absolute;top:10px;right:52px;width:34px;height:34px;border:0;border-radius:50%;background:#ffffffee;color:var(--pri2);cursor:pointer;display:grid;place-items:center;z-index:2}
+.pc .shr .ic{width:17px;height:17px;stroke:currentColor}
+.pc .mto{position:absolute;top:12px;left:12px;background:#ffffffee;color:#7050a3;font-size:10px;font-weight:800;padding:5px 10px;border-radius:99px;z-index:2}
+.pc .pi{cursor:pointer}
+.pcname{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;cursor:pointer}
+.pcdesc{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.pcmeta{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
+.pcmeta span{background:var(--soft);color:#796b99;font-size:10px;font-weight:700;padding:4px 8px;border-radius:7px}
+.prep{display:inline-flex;align-items:center;gap:5px;margin-top:6px;color:#b06f9a;font-weight:800;font-size:11px}
+.prep .ic{width:14px;height:14px;stroke:currentColor}
+.pr .from{display:block;font-size:10px;opacity:.65;font-weight:700}
+.pr .forn{font-size:11px;opacity:.65;font-weight:700}
+.qv{max-width:440px}
+.qvimg{height:190px;border-radius:16px;margin-bottom:12px}
+.qvcat{color:var(--pri2);font-weight:800;text-transform:uppercase;letter-spacing:1.2px;font-size:10px}
+.qvrow{display:flex;gap:8px;margin-top:12px}
+.qvrow .b{flex:1}
+
+/* ── 1000-ideas batch 81–100 Product Detail (ChatGPT draft, adapted) ── */
+.pd{display:grid;grid-template-columns:1fr 1fr;gap:26px;align-items:start;margin:10px 0 22px}
+.pdimg{height:340px;border-radius:22px;position:relative}
+.pdname{margin:6px 0}
+.pddesc{line-height:1.75;opacity:.85}
+.pdprice{display:flex;gap:34px;background:var(--card);border:2px solid var(--line);border-radius:16px;padding:16px 20px;margin:16px 0}
+.pdprice small{display:block;opacity:.65;font-weight:700}
+.pdprice b{font-family:'Baloo 2',cursive;font-size:24px}
+.pdtotal{color:var(--pri2)}
+.pdlbl{display:block;font-weight:800;font-size:13px;margin-bottom:8px}
+.pdqty{font-size:17px}
+.pdmin{display:block;margin-top:8px;opacity:.65}
+.pdmsg{margin-top:16px}
+.pdmsg label{display:block;font-weight:800;font-size:13px;margin-bottom:8px}
+.pdmsg textarea{width:100%;min-height:84px;border:2px solid var(--line);border-radius:14px;padding:12px;font:600 13px Quicksand,sans-serif;color:var(--ink);background:var(--card);resize:vertical}
+.pdmsg small{opacity:.65}
+.pdacts{display:flex;flex-wrap:wrap;gap:8px;margin-top:18px}
+.pdwa{margin-top:10px}
+@media (max-width:768px){.pd{grid-template-columns:1fr}.pdimg{height:240px}}
+
+/* ── 1000-ideas batch 161–180 Cake Designer (ChatGPT draft, adapted) ── */
+.cdlayout{display:grid;grid-template-columns:minmax(0,1fr) 360px;gap:18px;align-items:start}
+.cdfield{margin:16px 0}
+.cdfield label{display:block;font-weight:800;font-size:13px;margin-bottom:8px}
+.cdnote{opacity:.7;font-size:11px;line-height:1.6}
+.cdinput{display:block;width:100%;min-height:46px;border:2px solid var(--line);border-radius:13px;padding:10px 14px;font:600 13px Quicksand,sans-serif;color:var(--ink);background:var(--card)}
+.cdsw{display:flex;flex-wrap:wrap;gap:10px}
+.cdsw button{width:36px;height:36px;border-radius:50%;border:3px solid #fff;outline:1px solid var(--line);cursor:pointer}
+.cdsw button.on{outline:2px solid var(--pri2);outline-offset:2px}
+.cdpreview{text-align:center}
+.cdstage{position:relative;min-height:230px;display:flex;flex-direction:column;align-items:center;justify-content:center;background:radial-gradient(ellipse at center,#fff,#f2edff);border-radius:16px;padding:34px 10px 18px}
+.cdtopper{position:absolute;top:12px;font-family:'Baloo 2',cursive;font-weight:800;color:var(--pri2)}
+.cdcake{width:180px;position:relative}
+.cdtop{height:48px;border-radius:50%;border:3px solid #ffffffd9;position:relative;z-index:2;display:grid;place-items:center}
+.cdcake.square .cdtop{border-radius:12px}
+.cdbody{height:78px;margin-top:-24px;border-radius:0 0 18px 18px}
+.cdspr{display:flex;gap:14px}
+.cdspr i{width:5px;height:10px;border-radius:5px;background:#ff8fb9;transform:rotate(30deg)}
+.cdspr i:nth-child(2n){background:#8f7be1;transform:rotate(-30deg)}
+.cdmsg{margin-top:-58px;z-index:3;font-family:'Baloo 2',cursive;font-weight:800;text-shadow:0 1px 3px #0003;max-width:85%}
+.cdrow{display:flex;justify-content:space-between;gap:12px;padding:8px 0;border-bottom:1px solid var(--soft);font-size:12px}
+.cdrow span{opacity:.65}
+@media (max-width:900px){.cdlayout{grid-template-columns:1fr}}
+
+/* ── 1000-ideas batch 181–220 Gift + Cart (ChatGPT draft, adapted) ── */
+.minwarn{color:#bd577b;font-weight:800}
+.undobar{position:sticky;top:12px;z-index:6}
+.cakewarn{background:linear-gradient(110deg,#fff0f7,#f4efff)}
+.cartacts{display:inline-flex;gap:6px;flex-wrap:wrap}
+.giftcheck{display:flex;align-items:center;gap:10px;font-weight:700;font-size:13px;margin:12px 0;cursor:pointer}
+.giftcheck input{width:18px;height:18px;accent-color:var(--pri2)}
+.floatbar{display:none}
+@media (max-width:768px){
+  .floatbar{position:fixed;left:0;right:0;bottom:calc(64px + env(safe-area-inset-bottom,0px));z-index:8;display:flex;justify-content:space-between;align-items:center;gap:14px;background:#ffffffF5;border-top:2px solid var(--line);padding:10px 16px;backdrop-filter:blur(12px)}
+}
+
+/* ── 1000-ideas batch 221–240 Checkout (ChatGPT draft, adapted) ── */
+.ferr{color:#cb6488;font-size:11px;font-weight:700;margin:4px 0 8px}
+.osum{background:#f8f6ff;border:1px solid var(--line);border-radius:14px;padding:6px 14px;margin-bottom:12px}
+.oid{border:1px dashed #b9aaf2;border-radius:16px;background:#f6f3ff;padding:14px;margin:12px 0}
+.oid small{display:block;letter-spacing:2px;font-weight:800;opacity:.6}
+.oid b{font-family:'Baloo 2',cursive;font-size:30px;color:var(--pri2)}
+.spin{display:inline-block;width:15px;height:15px;border:2px solid #ffffff66;border-top-color:#fff;border-radius:50%;animation:spin .7s linear infinite;vertical-align:-3px}
+@keyframes spin{to{transform:rotate(360deg)}}
