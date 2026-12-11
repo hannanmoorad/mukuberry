@@ -23,7 +23,7 @@ main{max-width:900px;margin:0 auto;padding:14px}
 .b.o{background:var(--soft);color:var(--tx)}.b.d{background:#d9534f}
 h2{font-size:24px;margin:26px 0 10px;display:flex;align-items:center;gap:8px}
 h2 svg{flex:none;vertical-align:middle}
-.g{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px}
+.g{display:grid;grid-template-columns:repeat(2,1fr);gap:12px}
 .pc,.box{background:var(--card);border:2px solid var(--line);border-radius:20px;padding:10px;display:flex;flex-direction:column;gap:3px}
 .box{padding:14px;margin-bottom:10px}
 .pi{height:110px;border-radius:14px;background:var(--soft);display:grid;place-items:center;font-size:48px;overflow:hidden}
@@ -76,7 +76,7 @@ header{border-radius:0 0 24px 24px;box-shadow:0 3px 0 var(--line)}.note{backgrou
 .b[disabled]{opacity:.4;cursor:default}.cartv{max-width:720px;margin:0 auto}
 @media(max-width:560px){nav{margin:0;width:100%;justify-content:space-between}}
 @media(min-width:900px){main{max-width:1100px;padding:22px}header{padding:10px max(24px,calc(50% - 550px))}.logo{font-size:26px}nav a{font-size:16px;padding:8px 16px}
-.g{grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:18px}.pi{height:170px}.hero{padding:40px 48px}.hero h1{font-size:54px}.hero img{width:200px;height:200px}.hero p{font-size:18px}
+.g{grid-template-columns:repeat(4,1fr);gap:18px}.pi{height:170px}.hero{padding:40px 48px}.hero h1{font-size:54px}.hero img{width:200px;height:200px}.hero p{font-size:18px}
 .bi{aspect-ratio:21/9}h2{font-size:30px}.tiles{gap:18px}.steps{grid-template-columns:repeat(4,1fr);gap:16px}
 .mdl{align-items:center}.sheet{border-radius:28px;box-shadow:0 6px 0 var(--pk2)}
 #app .box>input,#app .box>select,#app .box>textarea{max-width:560px;display:block}}
@@ -532,7 +532,7 @@ body{padding-bottom:env(safe-area-inset-bottom)}
 
 /* ── Animated splash loader (first load only; refresh uses cache) ── */
 .splash{position:fixed;inset:0;z-index:200;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;background:linear-gradient(160deg,#fff7fb,#f3efff 55%,#ffeef6);animation:splashIn .35s ease both}
-.splash-logo{width:110px;height:110px;object-fit:contain;animation:splashBounce 1.1s ease-in-out infinite;filter:drop-shadow(0 14px 24px rgba(167,154,243,.35))}
+.splash-logo{width:110px;height:110px;object-fit:cover;border-radius:50%;animation:splashBounce 1.1s ease-in-out infinite;filter:drop-shadow(0 14px 24px rgba(167,154,243,.35))}
 .splash-name{font-size:34px;font-weight:800;letter-spacing:.5px;color:#4a3a6b;animation:splashFade .6s ease both}
 .splash-tag{color:#8a7aa8;font-size:15px;animation:splashFade .6s .15s ease both}
 .splash-bar{width:min(240px,70vw);height:8px;border-radius:99px;background:#eadff5;overflow:hidden;margin-top:10px}

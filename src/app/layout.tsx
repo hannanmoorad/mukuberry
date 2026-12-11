@@ -19,7 +19,7 @@ export const metadata: Metadata = {
   robots: { index: true, follow: true },
   manifest: "/manifest.webmanifest",
   appleWebApp: { capable: true, title: "Mukuberry", statusBarStyle: "default" },
-  icons: { icon: "/logo.png", apple: "/logo.png" },
+  icons: { icon: "/favicon.png", apple: "/logo-circle.png" },
 };
 
 export const viewport: Viewport = {
