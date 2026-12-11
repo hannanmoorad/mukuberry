@@ -370,12 +370,9 @@ export default function Home() {
       <button className={`hrt ${fav[p.id] ? "on" : ""}`} onClick={() => toggleFav(p.id)} aria-label="Like">
         <Icon n="heart" />
       </button>
-      <button className="shr" onClick={() => shareProduct(p)} aria-label="Share">
-        <Icon n="share" />
-      </button>
       {p.category === "cake" ? <span className="mto">Made to order</span> : null}
-      <div className="pi" role="button" tabIndex={0} aria-label={`Quick view ${p.name}`}
-        onClick={() => setQuick(p)} onKeyDown={(e) => { if (e.key === "Enter") setQuick(p); }}>
+      <div className="pi" role="button" tabIndex={0} aria-label={`View ${p.name}`}
+        onClick={() => { window.location.hash = `product/${p.id}`; }} onKeyDown={(e) => { if (e.key === "Enter") window.location.hash = `product/${p.id}`; }}>
         {p.image ? <img src={p.image} alt={p.name} loading="lazy" /> : <Icon n={p.category} />}
       </div>
       <b className="pcname" onClick={() => { window.location.hash = `product/${p.id}`; }}>{esc(p.name)}</b>
@@ -412,7 +409,7 @@ export default function Home() {
     return (
       <>
         <div className="splash" role="status" aria-label="Loading Mukuberry">
-          <img src="/logo.png" alt="" className="splash-logo" />
+          <img src="/logo-circle.png" alt="" className="splash-logo" />
           <div className="splash-name">Mukuberry</div>
           <div className="splash-tag">Baking something sweet…</div>
           <div className="splash-bar"><span /></div>
