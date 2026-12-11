@@ -28,6 +28,7 @@ export const productSchema = z.object({
       (v) => !v || v.startsWith("data:image/"),
       "image must be a data URL",
     ),
+  sort: z.number().int().min(0).max(10000).optional(),
 });
 
 export const bannerSchema = z.object({
