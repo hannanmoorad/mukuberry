@@ -529,3 +529,21 @@ img{max-width:100%}
 
 /* ── 1000-ideas batch 821–1000 Help/Trust/Analytics/Mobile ── */
 body{padding-bottom:env(safe-area-inset-bottom)}
+
+/* ── Animated splash loader (first load only; refresh uses cache) ── */
+.splash{position:fixed;inset:0;z-index:200;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;background:linear-gradient(160deg,#fff7fb,#f3efff 55%,#ffeef6);animation:splashIn .35s ease both}
+.splash-logo{width:110px;height:110px;object-fit:contain;animation:splashBounce 1.1s ease-in-out infinite;filter:drop-shadow(0 14px 24px rgba(167,154,243,.35))}
+.splash-name{font-size:34px;font-weight:800;letter-spacing:.5px;color:#4a3a6b;animation:splashFade .6s ease both}
+.splash-tag{color:#8a7aa8;font-size:15px;animation:splashFade .6s .15s ease both}
+.splash-bar{width:min(240px,70vw);height:8px;border-radius:99px;background:#eadff5;overflow:hidden;margin-top:10px}
+.splash-bar span{display:block;height:100%;width:45%;border-radius:99px;background:linear-gradient(90deg,#a79af3,#f2a7c3);animation:splashSlide 1.1s ease-in-out infinite}
+.splash-dots{display:flex;gap:7px;margin-top:6px}
+.splash-dots i{width:9px;height:9px;border-radius:50%;background:#c9b8f2;animation:splashDot .9s ease-in-out infinite}
+.splash-dots i:nth-child(2){animation-delay:.15s;background:#f2a7c3}
+.splash-dots i:nth-child(3){animation-delay:.3s}
+@keyframes splashIn{from{opacity:0}to{opacity:1}}
+@keyframes splashBounce{0%,100%{transform:translateY(0) scale(1)}50%{transform:translateY(-14px) scale(1.04)}}
+@keyframes splashFade{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+@keyframes splashSlide{0%{transform:translateX(-110%)}100%{transform:translateX(260%)}}
+@keyframes splashDot{0%,100%{transform:translateY(0);opacity:.5}50%{transform:translateY(-6px);opacity:1}}
+@media (prefers-reduced-motion:reduce){.splash-logo,.splash-bar span,.splash-dots i{animation:none}}
