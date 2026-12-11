@@ -29,6 +29,10 @@ const IC: Record<string, string> = {
   cake: '<path d="M20 21v-8a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8"/><path d="M4 16s.5-1 2-1 2.5 2 4 2 2.5-2 4-2 2.5 2 4 2 2-1 2-1M2 21h20M7 8v3M12 8v3M17 8v3M7 4h.01M12 4h.01M17 4h.01"/>',
   cookie: '<path d="M12 2a10 10 0 1 0 10 10 4 4 0 0 1-5-5 4 4 0 0 1-5-5"/><path d="M8.5 8.5v.01M16 15.5v.01M12 12v.01M11 17v.01M7 14v.01"/>',
   home: '<path d="m3 10 9-7 9 7v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M9 22v-8h6v8"/>',
+  search: '<circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/>',
+  share: '<circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m8.7 10.7 6.6-4.4M8.7 13.3l6.6 4.4"/>',
+  eye: '<path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/>',
+  clock: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>',
   bag: '<path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4zM3 6h18"/><path d="M16 10a4 4 0 0 1-8 0"/>',
   cart: '<circle cx="8" cy="21" r="1"/><circle cx="19" cy="21" r="1"/><path d="M2 2h2l2.7 12.4a2 2 0 0 0 2 1.6h9.8a2 2 0 0 0 2-1.6L22 7H5"/>',
   check: '<circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/>',
@@ -80,6 +84,32 @@ const loadLS = <T,>(key: string, fallback: T): T => {
   }
 };
 
+// 1000-ideas #41-44 Search with spelling tolerance (ChatGPT draft).
+const normTxt = (v: string) => v.toLowerCase().replace(/[^a-z0-9\s]/g, " ").replace(/\s+/g, " ").trim();
+const lev = (a: string, b: string) => {
+  const dp = Array.from({ length: a.length + 1 }, (_, i) => i);
+  for (let j = 1; j <= b.length; j++) {
+    let prev = dp[0]; dp[0] = j;
+    for (let i = 1; i <= a.length; i++) {
+      const cur = dp[i];
+      dp[i] = Math.min(dp[i] + 1, dp[i - 1] + 1, prev + (a[i - 1] === b[j - 1] ? 0 : 1));
+      prev = cur;
+    }
+  }
+  return dp[a.length];
+};
+const fuzzyWord = (q: string, target: string) => {
+  if (target.includes(q)) return true;
+  const max = q.length <= 4 ? 1 : 2;
+  return target.split(" ").some((w) => Math.abs(q.length - w.length) <= max && lev(q, w) <= max);
+};
+const matchesSearch = (p: Product, query: string) => {
+  const q = normTxt(query);
+  if (!q) return true;
+  const hay = `${normTxt(p.name)} ${normTxt(p.description ?? "")} ${normTxt(CATN[p.category] ?? p.category)}`;
+  return q.split(" ").every((w) => fuzzyWord(w, hay));
+};
+
 export default function Home() {
   const [data, setData] = useState<SiteData | null>(null);
   const [loadError, setLoadError] = useState("");
@@ -90,16 +120,61 @@ export default function Home() {
   const [toast, setToast] = useState("");
   const [hw, setHw] = useState<number | null>(null);
   const [showTop, setShowTop] = useState(false);
+  const [search, setSearch] = useState("");
+  const [searchFocus, setSearchFocus] = useState(false);
+  const [recent, setRecent] = useState<string[]>([]);
+  const [priceF, setPriceF] = useState("all");
+  const [sortBy, setSortBy] = useState("default");
+  const [quick, setQuick] = useState<Product | null>(null);
+  const [pdQty, setPdQty] = useState(1);
+  const [cakeMsg, setCakeMsg] = useState("");
+  const [design, setDesign] = useState<Record<string, string>>({ shape: "Round", size: "Medium", flavour: "Chocolate", filling: "None", frosting: "Buttercream", colour: "#c9b8f5", message: "", messageColour: "#ffffff", topper: "None", candles: "None", sprinkles: "None", theme: "", budget: "", dateNeeded: "" });
+  const [savedItems, setSavedItems] = useState<{ id: string; qty: number }[]>([]);
+  const [undo, setUndo] = useState<{ id: string; qty: number } | null>(null);
+  const [gift, setGift] = useState<Record<string, string>>({ ribbon: "", message: "", hidePrice: "", receiverName: "", receiverPhone: "", surprise: "", surpriseNote: "", deliveryDate: "" });
+  const [landmark, setLandmark] = useState("");
+  const [policyOk, setPolicyOk] = useState(false);
+  const [formErr, setFormErr] = useState<Record<string, string>>({});
+  const placingRef = useRef(false);
+  useEffect(() => {
+    setSavedItems(loadLS("mukuberry_saved_items", []));
+    const g = loadLS<Record<string, string> | null>("mukuberry_gift_options", null);
+    if (g) setGift((p) => ({ ...p, ...g }));
+    const savedForm = loadLS<Record<string, string> | null>("mukuberry_checkout_details", null);
+    if (savedForm) { setForm((p) => ({ ...p, name: savedForm.name ?? "", phone: savedForm.phone ?? "", address: savedForm.address ?? "", notes: savedForm.notes ?? "" })); setLandmark(savedForm.landmark ?? ""); }
+  }, []);
+  useEffect(() => { if (!undo) return; const t = setTimeout(() => setUndo(null), 5000); return () => clearTimeout(t); }, [undo]);
+  const giftNotes = () => {
+    const d: string[] = [];
+    if (gift.ribbon) d.push(`Ribbon colour: ${gift.ribbon}`);
+    if (gift.message.trim()) d.push(`Gift message: ${gift.message.trim()}`);
+    if (gift.hidePrice) d.push("Hide price on slip: Yes");
+    if (gift.receiverName.trim()) d.push(`Gift receiver: ${gift.receiverName.trim()}`);
+    if (gift.receiverPhone.trim()) d.push(`Receiver phone: ${gift.receiverPhone.trim()}`);
+    if (gift.surprise) { d.push("Surprise delivery: Yes"); if (gift.surpriseNote.trim()) d.push(`Surprise note: ${gift.surpriseNote.trim()}`); }
+    if (gift.deliveryDate) d.push(`Gift delivery date: ${gift.deliveryDate}`);
+    return d.length ? `\n\nGIFT ORDER DETAILS\n${d.join("\n")}` : "";
+  };
+  useEffect(() => { const d = loadLS<Record<string, string> | null>("mukuberry_cake_design", null); if (d) setDesign((p) => ({ ...p, ...d })); }, []);
+  useEffect(() => {
+    if (!page.startsWith("product/")) return;
+    const id = decodeURIComponent(page.slice(8));
+    setPdQty(1);
+    try { setCakeMsg(localStorage.getItem(`mukuberry_cake_message_${id}`) ?? ""); } catch { setCakeMsg(""); }
+    window.scrollTo({ top: 0 });
+  }, [page]);
   const [done, setDone] = useState<string | null>(null);
   const [lastOrder, setLastOrder] = useState<{ id: string; total: number; items: { n: string; q: number; p: number }[]; n: string; p: string; a: string; t: string; d: string; m: string } | null>(null);
   const [placing, setPlacing] = useState(false);
   const [form, setForm] = useState({ name: "", phone: "", address: "", type: "cod", date: "", notes: "" });
+  useEffect(() => { try { localStorage.setItem("mukuberry_checkout_details", JSON.stringify({ name: form.name, phone: form.phone, address: form.address, notes: form.notes, landmark })); } catch { /* ignore */ } }, [form.name, form.phone, form.address, form.notes, landmark]);
   const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const bannerRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
     setCart(loadLS("mukuberry_cart", {}));
     setFav(loadLS("mukuberry_fav", {}));
+    setRecent(loadLS<string[]>("mukuberry_recent_searches", []).slice(0, 5));
     const onHash = () => setPage(window.location.hash.slice(1) || "home");
     onHash();
     window.addEventListener("hashchange", onHash);
@@ -149,6 +224,25 @@ export default function Home() {
   const cartTotal = cartIds.reduce((a, id) => a + byId.get(id)!.price * cart[id], 0);
   const hasCake = cartIds.some((id) => byId.get(id)?.category === "cake");
   const leadDays = Math.max(0, parseInt(s.leadDays ?? "2", 10) || 0);
+  // 1000-ideas #41-60 Search + price filter + sort (one pipeline).
+  const shopList = useMemo(() => {
+    let r = live.filter((p) => (cat === "all" || p.category === cat) && matchesSearch(p, search));
+    if (priceF === "under150") r = r.filter((p) => p.price < 150);
+    if (priceF === "150to300") r = r.filter((p) => p.price >= 150 && p.price <= 300);
+    if (priceF === "over300") r = r.filter((p) => p.price > 300);
+    if (sortBy === "low") r = [...r].sort((a, b) => a.price - b.price);
+    if (sortBy === "high") r = [...r].sort((a, b) => b.price - a.price);
+    return r;
+  }, [live, cat, search, priceF, sortBy]);
+  const suggestions = search.trim() ? live.filter((p) => matchesSearch(p, search)).slice(0, 5) : [];
+  const popular = [...new Set([...live.map((p) => p.name), ...Object.values(CATN)])].slice(0, 5);
+  const saveRecent = (v: string) => {
+    const t = v.trim(); if (!t) return;
+    const u = [t, ...recent.filter((x) => normTxt(x) !== normTxt(t))].slice(0, 5);
+    setRecent(u);
+    try { localStorage.setItem("mukuberry_recent_searches", JSON.stringify(u)); } catch { /* ignore */ }
+  };
+  const resetFilters = () => { setSearch(""); setCat("all"); setPriceF("all"); setSortBy("default"); };
 
   // Cakes need Advance Booking — switch the form automatically, like the original.
   useEffect(() => {
@@ -199,21 +293,32 @@ export default function Home() {
   };
 
   async function placeOrder() {
-    const name = form.name.trim(), phone = form.phone.trim(), address = form.address.trim();
-    if (!name || !phone || !address) return showToast("Please add name, phone & address");
+    if (placingRef.current || placing) return;
+    const name = form.name.trim(), address = form.address.trim();
+    let phone = form.phone.replace(/[\s()-]/g, "");
+    if (phone.startsWith("0092")) phone = "+92" + phone.slice(4);
+    if (phone.startsWith("92") && !phone.startsWith("+")) phone = "+" + phone;
+    if (phone.startsWith("+923")) phone = "0" + phone.slice(3);
+    const errs: Record<string, string> = {};
+    if (name.length < 2) errs.name = "Please enter your name.";
+    if (!/^03\d{9}$/.test(phone)) errs.phone = "Enter a valid Pakistani mobile number, e.g. 03001234567.";
+    if (address.length < 8) errs.address = "Please enter a more complete address.";
+    if (!policyOk) errs.policy = "Please agree to be contacted to confirm your order.";
+    setFormErr(errs);
+    if (Object.keys(errs).length) return showToast("Please fix the highlighted fields");
     if (form.type === "cod" && hasCake) return showToast("Cakes need Advance Booking – please choose it");
-    if (phone.replace(/\D/g, "").length < 10) return showToast("Please enter a valid phone number");
     if (form.type === "adv" && !form.date) return showToast("Pick a booking date");
     if (form.type === "adv" && form.date < ymd(leadDays)) return showToast(`Please book at least ${leadDays} days ahead`);
+    placingRef.current = true;
     setPlacing(true);
     try {
       const res = await fetch("/api/orders", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          name, phone, address, type: form.type,
+          name, phone, address: landmark.trim() ? `${address}\nLandmark: ${landmark.trim()}` : address, type: form.type,
           neededDate: form.type === "adv" ? form.date : null,
-          notes: form.notes,
+          notes: form.notes + giftNotes(),
           items: cartIds.map((id) => ({ productId: id, qty: cart[id] })),
         }),
       });
@@ -228,31 +333,48 @@ export default function Home() {
       setDone(out.orderId);
       setCart({});
       setForm({ name: "", phone: "", address: "", type: "cod", date: "", notes: "" });
+      setLandmark(""); setPolicyOk(false);
+      try { localStorage.removeItem("mukuberry_checkout_details"); } catch { /* ignore */ }
     } catch {
       showToast("Network error. Please try again.");
     } finally {
+      placingRef.current = false;
       setPlacing(false);
     }
   }
+
+  const shareProduct = async (p: Product) => {
+    const url = `${window.location.origin}${window.location.pathname}#shop`;
+    try {
+      if (navigator.share) await navigator.share({ title: p.name, text: p.description || p.name, url });
+      else { await navigator.clipboard.writeText(url); showToast("Link copied"); }
+    } catch { /* user cancelled share */ }
+  };
 
   const card = (p: Product) => (
     <div className="pc" key={p.id}>
       <button className={`hrt ${fav[p.id] ? "on" : ""}`} onClick={() => toggleFav(p.id)} aria-label="Like">
         <Icon n="heart" />
       </button>
-      <div className="pi">
+      <button className="shr" onClick={() => shareProduct(p)} aria-label="Share">
+        <Icon n="share" />
+      </button>
+      {p.category === "cake" ? <span className="mto">Made to order</span> : null}
+      <div className="pi" role="button" tabIndex={0} aria-label={`Quick view ${p.name}`}
+        onClick={() => setQuick(p)} onKeyDown={(e) => { if (e.key === "Enter") setQuick(p); }}>
         {p.image ? <img src={p.image} alt="" /> : <Icon n={p.category} />}
       </div>
-      <b>{esc(p.name)}</b>
-      <small>{esc(p.description)}</small>
-      <small>Min: {p.minQty} {esc(p.unit)}</small>
+      <b className="pcname" onClick={() => { window.location.hash = `product/${p.id}`; }}>{esc(p.name)}</b>
+      <small className="pcdesc">{esc(p.description)}</small>
+      <div className="pcmeta"><span>Min {p.minQty}</span><span>{esc(p.unit)}</span></div>
+      {p.category === "cake" ? <small className="prep"><Icon n="clock" /> Order {leadDays} days ahead</small> : null}
       <div className="pr">
-        <span>Rs. {p.price}</span>
+        <span>{p.minQty > 1 ? <><small className="from">Starting from</small>Rs. {p.price * p.minQty}<small className="forn"> for {p.minQty}</small></> : <>Rs. {p.price}</>}</span>
         {cart[p.id] ? (
           <span className="st">
-            <button onClick={() => chg(p.id, -1)}>−</button>
+            <button onClick={() => chg(p.id, -1)} aria-label="Decrease">−</button>
             {cart[p.id]}
-            <button onClick={() => chg(p.id, 1)}>+</button>
+            <button onClick={() => chg(p.id, 1)} aria-label="Increase">+</button>
           </span>
         ) : (
           <button className="b" onClick={() => add(p.id)}>Add</button>
@@ -353,6 +475,38 @@ export default function Home() {
               <span><a href="#home">Home</a> <Icon n="chev" /> <b>Shop</b></span>
             </div>
             <h2><Icon n="bag" /> Our Shop</h2>
+            <div className="searchbox">
+              <Icon n="search" />
+              <input value={search} placeholder="Search brownies, cakes, flavours..." aria-label="Search treats"
+                onChange={(e) => setSearch(e.target.value)}
+                onFocus={() => setSearchFocus(true)}
+                onBlur={() => setTimeout(() => setSearchFocus(false), 150)}
+                onKeyDown={(e) => { if (e.key === "Enter") { saveRecent(search); setSearchFocus(false); } if (e.key === "Escape") setSearch(""); }} />
+              {search ? <button className="searchx" aria-label="Clear search" onMouseDown={(e) => e.preventDefault()} onClick={() => setSearch("")}>×</button> : null}
+              {searchFocus ? (
+                <div className="searchdrop">
+                  {!search.trim() ? (
+                    <>
+                      {recent.length ? (
+                        <div className="sd-sec">
+                          <div className="sd-head"><span>Recent searches</span><button onMouseDown={(e) => e.preventDefault()} onClick={() => { setRecent([]); try { localStorage.removeItem("mukuberry_recent_searches"); } catch { /* ignore */ } }}>Clear</button></div>
+                          {recent.map((x) => <button key={x} className="sd-item" onMouseDown={(e) => e.preventDefault()} onClick={() => { setSearch(x); setSearchFocus(false); }}>{x}</button>)}
+                        </div>
+                      ) : null}
+                      <div className="sd-sec">
+                        <div className="sd-head"><span>Popular searches</span></div>
+                        <div className="sd-chips">{popular.map((x) => <button key={x} onMouseDown={(e) => e.preventDefault()} onClick={() => { setSearch(x); setSearchFocus(false); }}>{x}</button>)}</div>
+                      </div>
+                    </>
+                  ) : suggestions.length ? (
+                    <div className="sd-sec">
+                      <div className="sd-head"><span>Suggestions</span></div>
+                      {suggestions.map((p) => <button key={p.id} className="sd-item" onMouseDown={(e) => e.preventDefault()} onClick={() => { setSearch(p.name); saveRecent(p.name); setSearchFocus(false); }}><span>{esc(p.name)}</span><small>{CATN[p.category]}</small></button>)}
+                    </div>
+                  ) : <div className="sd-empty">No matching suggestions yet.</div>}
+                </div>
+              ) : null}
+            </div>
             <div className="cats">
               {(["all", "brownie", "cake", "cookie"] as const).map((c) => (
                 <button key={c} className={`chip ${cat === c ? "on" : ""}`} onClick={() => setCat(c)}>
@@ -360,10 +514,32 @@ export default function Home() {
                 </button>
               ))}
             </div>
-            <div className="g" style={{ marginTop: 10 }}>
-              {live.filter((p) => cat === "all" || p.category === cat).map(card)}
-              {live.filter((p) => cat === "all" || p.category === cat).length === 0 && "Nothing here yet."}
+            <div className="shopbar">
+              <div className="cats">
+                {([["all", "All prices"], ["under150", "Under Rs.150"], ["150to300", "Rs.150-300"], ["over300", "Over Rs.300"]] as const).map(([v, l]) => (
+                  <button key={v} className={`chip ${priceF === v ? "on" : ""}`} onClick={() => setPriceF(v)}>{l}</button>
+                ))}
+              </div>
+              <label className="sortsel">Sort
+                <select value={sortBy} onChange={(e) => setSortBy(e.target.value)} aria-label="Sort treats">
+                  <option value="default">Default</option>
+                  <option value="low">Price: Low to High</option>
+                  <option value="high">Price: High to Low</option>
+                </select>
+              </label>
+              <button className="chip" onClick={resetFilters}>Reset filters</button>
             </div>
+            <p className="rescount"><b>{shopList.length}</b> {shopList.length === 1 ? "treat" : "treats"}</p>
+            {shopList.length ? (
+              <div className="g" style={{ marginTop: 10 }}>{shopList.map(card)}</div>
+            ) : (
+              <div className="box noresults">
+                <h3>No treats found</h3>
+                <p>Nothing matches that search yet. Try another flavour, or explore these:</p>
+                <button className="b" onClick={resetFilters}>Clear all filters</button>
+                <div className="g" style={{ marginTop: 14 }}>{live.slice(0, 4).map(card)}</div>
+              </div>
+            )}
           </>
         ) : page === "cart" ? (
           <>
@@ -376,7 +552,68 @@ export default function Home() {
             cartIds={cartIds} cart={cart} byId={byId} cartTotal={cartTotal} hasCake={hasCake}
             form={form} setForm={setForm} leadDays={leadDays} placing={placing}
             onPlace={placeOrder} onChg={chg} onKeepShopping={() => { setDone(null); window.location.hash = "shop"; }}
+            landmark={landmark} setLandmark={setLandmark} policyOk={policyOk} setPolicyOk={setPolicyOk} formErr={formErr}
           />
+          {undo ? (
+            <div className="box row undobar"><span>Item removed.</span>
+              <button className="b o" onClick={() => { setCart((c) => ({ ...c, [undo.id]: (c[undo.id] ?? 0) + undo.qty })); setUndo(null); }}>Undo</button>
+            </div>
+          ) : null}
+          {hasCake && cartIds.length ? <div className="box cakewarn"><b>Advance Booking required</b> — cakes need ordering at least {leadDays} days ahead.</div> : null}
+          {cartIds.length ? (
+            <div className="pdacts">
+              <a className="b o" href="#shop">Add more treats</a>
+              <button className="b o" onClick={async () => {
+                const text = ["Mukuberry order", ...cartIds.map((id) => `${byId.get(id)!.name} x ${cart[id]} — Rs. ${byId.get(id)!.price * cart[id]}`), `Total: Rs. ${cartTotal}`].join("\n");
+                try { if (navigator.share) await navigator.share({ title: "Mukuberry cart", text }); else { await navigator.clipboard.writeText(text); showToast("Cart summary copied"); } } catch { /* cancelled */ }
+              }}><Icon n="share" /> Share cart</button>
+              {cartIds.map((id) => (
+                <span key={id} className="cartacts">
+                  <button className="chip" onClick={() => { const u = [...savedItems.filter((x) => x.id !== id), { id, qty: cart[id] }]; setSavedItems(u); try { localStorage.setItem("mukuberry_saved_items", JSON.stringify(u)); } catch { /* ignore */ } setCart((c) => { const n = { ...c }; delete n[id]; return n; }); showToast("Saved for later"); }}>Save {esc(byId.get(id)!.name)} for later</button>
+                  <button className="chip" onClick={() => { setUndo({ id, qty: cart[id] }); setCart((c) => { const n = { ...c }; delete n[id]; return n; }); }}>Remove {esc(byId.get(id)!.name)}</button>
+                </span>
+              ))}
+            </div>
+          ) : null}
+          {savedItems.filter((x) => byId.has(x.id)).length ? (
+            <><h2>Saved for later</h2>
+            {savedItems.filter((x) => byId.has(x.id)).map((x) => (
+              <div className="box row" key={x.id}><span><b>{esc(byId.get(x.id)!.name)}</b> × {x.qty}</span>
+                <span>
+                  <button className="b o" onClick={() => { setCart((c) => ({ ...c, [x.id]: (c[x.id] ?? 0) + x.qty })); const u = savedItems.filter((y) => y.id !== x.id); setSavedItems(u); try { localStorage.setItem("mukuberry_saved_items", JSON.stringify(u)); } catch { /* ignore */ } }}>Move to cart</button>{" "}
+                  <button className="b o" onClick={() => { const u = savedItems.filter((y) => y.id !== x.id); setSavedItems(u); try { localStorage.setItem("mukuberry_saved_items", JSON.stringify(u)); } catch { /* ignore */ } }}>Remove</button>
+                </span>
+              </div>
+            ))}</>
+          ) : null}
+          {cartIds.length && live.filter((p) => !cart[p.id]).length ? (
+            <><h2>You might also love</h2><div className="g">{live.filter((p) => !cart[p.id]).slice(0, 4).map(card)}</div></>
+          ) : null}
+          {cartIds.length ? (
+            <div className="box">
+              <h3>Gift options</h3>
+              <div className="cdfield"><label>Ribbon colour (request)</label>
+                <div className="cats">{["Pink", "Lavender", "Sky Blue", "White"].map((r) => <button key={r} className={`chip ${gift.ribbon === r ? "on" : ""}`} onClick={() => { const g = { ...gift, ribbon: gift.ribbon === r ? "" : r }; setGift(g); try { localStorage.setItem("mukuberry_gift_options", JSON.stringify(g)); } catch { /* ignore */ } }}>{r}</button>)}</div>
+              </div>
+              <div className="cdfield"><label>Gift message card</label>
+                <textarea className="cdinput" rows={2} maxLength={300} value={gift.message} placeholder="Write a little message..." onChange={(e) => { const g = { ...gift, message: e.target.value }; setGift(g); try { localStorage.setItem("mukuberry_gift_options", JSON.stringify(g)); } catch { /* ignore */ } }} />
+              </div>
+              <label className="giftcheck"><input type="checkbox" checked={!!gift.hidePrice} onChange={(e) => { const g = { ...gift, hidePrice: e.target.checked ? "yes" : "" }; setGift(g); try { localStorage.setItem("mukuberry_gift_options", JSON.stringify(g)); } catch { /* ignore */ } }} /> Hide price on slip</label>
+              <div className="cdfield"><label>Send to another person (optional)</label>
+                <input className="cdinput" value={gift.receiverName} placeholder="Receiver name" onChange={(e) => { const g = { ...gift, receiverName: e.target.value }; setGift(g); try { localStorage.setItem("mukuberry_gift_options", JSON.stringify(g)); } catch { /* ignore */ } }} />
+                <input className="cdinput" type="tel" value={gift.receiverPhone} placeholder="Receiver phone" style={{ marginTop: 8 }} onChange={(e) => { const g = { ...gift, receiverPhone: e.target.value }; setGift(g); try { localStorage.setItem("mukuberry_gift_options", JSON.stringify(g)); } catch { /* ignore */ } }} />
+              </div>
+              <label className="giftcheck"><input type="checkbox" checked={!!gift.surprise} onChange={(e) => { const g = { ...gift, surprise: e.target.checked ? "yes" : "" }; setGift(g); try { localStorage.setItem("mukuberry_gift_options", JSON.stringify(g)); } catch { /* ignore */ } }} /> Surprise delivery</label>
+              {gift.surprise ? <textarea className="cdinput" rows={2} value={gift.surpriseNote} placeholder="Surprise instructions..." onChange={(e) => { const g = { ...gift, surpriseNote: e.target.value }; setGift(g); try { localStorage.setItem("mukuberry_gift_options", JSON.stringify(g)); } catch { /* ignore */ } }} /> : null}
+              <div className="cdfield"><label>Gift delivery date</label>
+                <input className="cdinput" type="date" min={ymd(hasCake ? leadDays : 0)} value={gift.deliveryDate} onChange={(e) => { const g = { ...gift, deliveryDate: e.target.value }; setGift(g); try { localStorage.setItem("mukuberry_gift_options", JSON.stringify(g)); } catch { /* ignore */ } }} />
+              </div>
+              <small className="cdnote">Gift details go with your order notes. Delivery charges, if any, are confirmed separately.</small>
+            </div>
+          ) : null}
+          {cartIds.length ? (
+            <div className="floatbar"><span>Total <b>Rs. {cartTotal}</b></span><button className="b" onClick={() => window.scrollTo({ top: document.body.scrollHeight, behavior: "smooth" })}>Checkout</button></div>
+          ) : null}
           </>
         ) : page === "fav" ? (
           <>
@@ -395,7 +632,151 @@ export default function Home() {
               </div>
             )}
           </>
-        ) : page !== "home" && page !== "" ? (
+        ) : page === "designer" ? (() => {
+          const set = (k: string, v: string) => setDesign((d) => ({ ...d, [k]: v }));
+          const chips = (label: string, k: string, opts: string[], note?: string) => (
+            <div className="cdfield"><label>{label}</label>
+              <div className="cats">{opts.map((o) => <button key={o} className={`chip ${design[k] === o ? "on" : ""}`} onClick={() => set(k, o)}>{o}</button>)}</div>
+              {note ? <small className="cdnote">{note}</small> : null}
+            </div>
+          );
+          const colours: [string, string][] = [["Lavender", "#c9b8f5"], ["Baby Pink", "#ffc5dc"], ["Sky Blue", "#b8e6ec"], ["Mint", "#c1e8d4"], ["Peach", "#ffd1b8"], ["Butter Yellow", "#f8e6a8"], ["White", "#fffaf5"], ["Lilac", "#dfc9f5"]];
+          const wa = waLink(s.whatsapp ?? "");
+          const summary: [string, string][] = [["Shape", design.shape], ["Size", design.size], ["Flavour", design.flavour], ["Filling", design.filling], ["Frosting", design.frosting], ["Colour", colours.find((c) => c[1] === design.colour)?.[0] ?? design.colour], ["Message", design.message || "No message"], ["Topper", design.topper], ["Candles", design.candles], ["Sprinkles", design.sprinkles], ["Theme", design.theme || "Not specified"], ["Budget", design.budget ? `Rs. ${design.budget}` : "Not specified"], ["Date needed", design.dateNeeded || "Not selected"]];
+          const waText = ["Hello Mukuberry! I would like to enquire about a custom cake.", "", ...summary.map(([a, b]) => `${a}: ${b}`), "", "Please confirm the final price and availability. I understand this is an enquiry, not a confirmed order."].join("\n");
+          return (
+            <>
+              <div className="crumbs">
+                <button className="backbtn" onClick={() => { window.location.hash = "home"; }}><Icon n="chevLeft" /> Back</button>
+                <span><a href="#home">Home</a> <Icon n="chev" /> <b>Cake Designer</b></span>
+              </div>
+              <h2><Icon n="cake" /> Design your cake</h2>
+              <p className="cdnote">Pick your dream cake below. This sends an enquiry — your cake is confirmed only after the bakery replies and confirms price and date. Reference photo? Send it on WhatsApp with your enquiry.</p>
+              <div className="cdlayout">
+                <div className="box">
+                  {chips("Shape", "shape", ["Round", "Square", "Heart", "Number"])}
+                  {chips("Size", "size", ["Small", "Medium", "Large"], "Final size confirmed by bakery. General serving guide: Small ~4-6, Medium ~8-12, Large ~15-20 people.")}
+                  {chips("Flavour (request)", "flavour", ["Chocolate", "Vanilla", "Red Velvet", "Lotus", "Coffee", "Other"], "Flavours are requests, confirmed by the bakery.")}
+                  {chips("Filling", "filling", ["None", "Chocolate", "Cream", "Fruit", "Other"])}
+                  {chips("Frosting", "frosting", ["Buttercream", "Whipped cream", "Fondant", "Bakery choice"])}
+                  <div className="cdfield"><label>Cake colour</label>
+                    <div className="cdsw">{colours.map(([n, v]) => <button key={v} title={n} aria-label={n} className={design.colour === v ? "on" : ""} style={{ background: v }} onClick={() => set("colour", v)} />)}</div>
+                  </div>
+                  <div className="cdfield"><label>Message on cake</label>
+                    <input className="cdinput" maxLength={40} value={design.message} placeholder="e.g. Happy Birthday Sara" onChange={(e) => set("message", e.target.value)} />
+                  </div>
+                  <div className="cdfield"><label>Message colour</label>
+                    <div className="cdsw">{["#ffffff", "#3b2f4a", "#ff9ec4", "#a79af3", "#83bdc9", "#e8a56e"].map((v) => <button key={v} aria-label={`Message colour ${v}`} className={design.messageColour === v ? "on" : ""} style={{ background: v }} onClick={() => set("messageColour", v)} />)}</div>
+                  </div>
+                  {chips("Topper", "topper", ["None", "Happy Birthday", "Name topper", "Bakery choice"])}
+                  {chips("Candles", "candles", ["None", "Standard", "Sparkler", "Number"])}
+                  {chips("Sprinkles", "sprinkles", ["None", "Pastel sprinkles", "Chocolate sprinkles"])}
+                  <div className="cdfield"><label>Theme</label>
+                    <input className="cdinput" maxLength={80} value={design.theme} placeholder="e.g. cartoon, floral" onChange={(e) => set("theme", e.target.value)} />
+                  </div>
+                  <div className="cdfield"><label>Your budget (Rs., optional)</label>
+                    <input className="cdinput" type="number" min="1" value={design.budget} placeholder="Bakery confirms final price" onChange={(e) => set("budget", e.target.value)} />
+                  </div>
+                  <div className="cdfield"><label>Date needed</label>
+                    <input className="cdinput" type="date" min={ymd(leadDays)} value={design.dateNeeded} onChange={(e) => set("dateNeeded", e.target.value)} />
+                    <small className="cdnote">At least {leadDays} days ahead. Bakery confirms availability.</small>
+                  </div>
+                </div>
+                <div>
+                  <div className="box cdpreview">
+                    <div className="cdstage">
+                      {design.topper !== "None" ? <div className="cdtopper">{design.topper}</div> : null}
+                      <div className={`cdcake ${design.shape.toLowerCase()}`}>
+                        <div className="cdtop" style={{ background: design.colour }}>{design.sprinkles !== "None" ? <span className="cdspr"><i /><i /><i /><i /><i /></span> : null}</div>
+                        <div className="cdbody" style={{ background: design.colour }} />
+                      </div>
+                      <div className="cdmsg" style={{ color: design.messageColour }}>{design.message || "Your message here"}</div>
+                    </div>
+                    <small className="cdnote">Illustrative preview only — final cake may vary.</small>
+                  </div>
+                  <div className="box">
+                    <h3>Design summary</h3>
+                    {summary.map(([a, b]) => <div className="cdrow" key={a}><span>{a}</span><b>{b}</b></div>)}
+                    <div className="pdacts">
+                      <button className="b o" onClick={() => { try { localStorage.setItem("mukuberry_cake_design", JSON.stringify(design)); showToast("Design saved"); } catch { showToast("Could not save"); } }}>Save design</button>
+                      <button className="b o" onClick={() => { setDesign({ shape: "Round", size: "Medium", flavour: "Chocolate", filling: "None", frosting: "Buttercream", colour: "#c9b8f5", message: "", messageColour: "#ffffff", topper: "None", candles: "None", sprinkles: "None", theme: "", budget: "", dateNeeded: "" }); try { localStorage.removeItem("mukuberry_cake_design"); } catch { /* ignore */ } }}>Clear</button>
+                    </div>
+                    {wa ? (
+                      design.dateNeeded ? <a className="b pdwa" href={`${wa}${wa.includes("?") ? "&" : "?"}text=${encodeURIComponent(waText)}`} target="_blank" rel="noopener"><SocIcon n="whatsapp" /> Send design on WhatsApp</a>
+                      : <p className="cdnote">Select your date needed to send the enquiry.</p>
+                    ) : <p className="cdnote">WhatsApp enquiries are unavailable right now.</p>}
+                  </div>
+                </div>
+              </div>
+            </>
+          );
+        })() : page.startsWith("product/") ? (() => {
+          const p = live.find((x) => x.id === decodeURIComponent(page.slice(8)));
+          if (!p) return (
+            <div className="box notfound">
+              <h2>Product not found</h2>
+              <p>This treat may no longer be available.</p>
+              <a className="b" href="#shop">Back to Shop</a>
+            </div>
+          );
+          const qty = Math.max(p.minQty, pdQty || p.minQty);
+          const wa = waLink(s.whatsapp ?? "");
+          const waAsk = wa ? `${wa}${wa.includes("?") ? "&" : "?"}text=${encodeURIComponent(`Hello Mukuberry! I am interested in ${p.name} (Rs. ${p.price} per ${p.unit}).`)}` : "";
+          return (
+            <>
+              <div className="crumbs">
+                <button className="backbtn" onClick={() => { window.location.hash = "shop"; }}><Icon n="chevLeft" /> Back</button>
+                <span><a href="#home">Home</a> <Icon n="chev" /> <a href="#shop">Shop</a> <Icon n="chev" /> <b>{esc(p.name)}</b></span>
+              </div>
+              <div className="pd">
+                <div className="pi pdimg">{p.image ? <img src={p.image} alt="" /> : <Icon n={p.category} />}{p.category === "cake" ? <span className="mto">Made to order</span> : null}</div>
+                <div>
+                  <small className="qvcat">{CATN[p.category]}</small>
+                  <h2 className="pdname">{esc(p.name)}</h2>
+                  <p className="pddesc">{esc(p.description)}</p>
+                  <div className="pcmeta"><span>Min {p.minQty}</span><span>{esc(p.unit)}</span></div>
+                  {p.category === "cake" ? <small className="prep"><Icon n="clock" /> Made to order — order {leadDays} days ahead</small> : null}
+                  <div className="pdprice">
+                    <div><small>Price per {esc(p.unit)}</small><b>Rs. {p.price}</b></div>
+                    <div><small>Your total</small><b className="pdtotal">Rs. {p.price * qty}</b></div>
+                  </div>
+                  <label className="pdlbl">Quantity</label>
+                  <span className="st pdqty">
+                    <button onClick={() => setPdQty(Math.max(p.minQty, qty - 1))} aria-label="Decrease">−</button>
+                    {qty}
+                    <button onClick={() => setPdQty(qty + 1)} aria-label="Increase">+</button>
+                  </span>
+                  <small className="pdmin">Minimum order: {p.minQty} {esc(p.unit)}</small>
+                  {p.category === "cake" ? (
+                    <div className="pdmsg">
+                      <label htmlFor="cakemsg">Message on cake (optional)</label>
+                      <textarea id="cakemsg" maxLength={200} value={cakeMsg} placeholder="Write your cake message here..."
+                        onChange={(e) => { setCakeMsg(e.target.value); try { localStorage.setItem(`mukuberry_cake_message_${p.id}`, e.target.value); } catch { /* ignore */ } }} />
+                      <small>Saved on this device — please also mention it in checkout Notes so we see it with your order. {cakeMsg.length}/200</small>
+                    </div>
+                  ) : null}
+                  <div className="pdacts">
+                    <button className="b" onClick={() => { setCart((c) => ({ ...c, [p.id]: (c[p.id] ?? 0) + qty })); showToast(`${p.name} added to cart`); }}>Add to cart · Rs. {p.price * qty}</button>
+                    <button className="b o" onClick={() => toggleFav(p.id)}><Icon n="heart" /> {fav[p.id] ? "Favourited" : "Favourite"}</button>
+                    <button className="b o" onClick={() => shareProduct(p)}><Icon n="share" /> Share</button>
+                  </div>
+                  {waAsk ? <a className="b o pdwa" href={waAsk} target="_blank" rel="noopener"><SocIcon n="whatsapp" /> Ask on WhatsApp</a> : null}
+                </div>
+              </div>
+              <div className="box">
+                <h3>A little care goes a long way</h3>
+                <p><b>Storage — general tip:</b> keep bakery treats covered and away from direct sunlight, and follow any instructions that come with your order.</p>
+                <p><b>Reheating — general tip:</b> brownies taste lovely slightly warm; use gentle heat and check before enjoying.</p>
+              </div>
+              {live.filter((x) => x.id !== p.id && x.category === p.category).length ? (
+                <><h2>You might also like</h2><div className="g">{live.filter((x) => x.id !== p.id && x.category === p.category).slice(0, 4).map(card)}</div></>
+              ) : null}
+              {live.filter((x) => x.id !== p.id && x.category !== p.category).length ? (
+                <><h2>Pairs well with</h2><div className="g">{live.filter((x) => x.id !== p.id && x.category !== p.category).slice(0, 4).map(card)}</div></>
+              ) : null}
+            </>
+          );
+        })() : page !== "home" && page !== "" ? (
           <div className="box notfound">
             <div className="nf-num">404</div>
             <h2>This page is missing</h2>
@@ -460,7 +841,8 @@ export default function Home() {
                   <div>
                     <h3>Planning a special cake?</h3>
                     <p>{esc(cake.name)} — Rs. {cake.price}, made to order. Tell us your message, flavour wishes or allergies in Notes at checkout.</p>
-                    <a className="b" href="#shop" onClick={() => setCat("cake")}>See cakes</a>
+                    <a className="b" href="#shop" onClick={() => setCat("cake")}>See cakes</a>{" "}
+                    <a className="b o" href="#designer">Design your cake</a>
                   </div>
                 </div>
               );
@@ -540,6 +922,36 @@ export default function Home() {
         <a href="#cart" className={page === "cart" ? "on" : ""}><Icon n="cart" /><span>Cart{cartCount ? ` (${cartCount})` : ""}</span></a>
       </nav>
 
+      {quick ? (
+        <div className="mdl" onClick={(e) => { if (e.target === e.currentTarget) setQuick(null); }}>
+          <div className="sheet qv" role="dialog" aria-modal="true" aria-label={quick.name}>
+            <button className="x" onClick={() => setQuick(null)} aria-label="Close">×</button>
+            <div className="pi qvimg">{quick.image ? <img src={quick.image} alt="" /> : <Icon n={quick.category} />}</div>
+            <small className="qvcat">{CATN[quick.category]}</small>
+            <h3>{esc(quick.name)}</h3>
+            <p>{esc(quick.description)}</p>
+            <div className="pcmeta"><span>Min {quick.minQty}</span><span>{esc(quick.unit)}</span>{quick.category === "cake" ? <span>Made to order</span> : null}</div>
+            {quick.category === "cake" ? <small className="prep"><Icon n="clock" /> Order {leadDays} days ahead</small> : null}
+            <div className="pr">
+              <span>Rs. {quick.price}<small className="forn"> / {esc(quick.unit)}</small></span>
+              {cart[quick.id] ? (
+                <span className="st">
+                  <button onClick={() => chg(quick.id, -1)} aria-label="Decrease">−</button>
+                  {cart[quick.id]}
+                  <button onClick={() => chg(quick.id, 1)} aria-label="Increase">+</button>
+                </span>
+              ) : (
+                <button className="b" onClick={() => add(quick.id)}>Add {quick.minQty} · Rs. {quick.price * quick.minQty}</button>
+              )}
+            </div>
+            <div className="qvrow">
+              <button className="b o" onClick={() => toggleFav(quick.id)}><Icon n="heart" /> {fav[quick.id] ? "Favourited" : "Favourite"}</button>
+              <button className="b o" onClick={() => shareProduct(quick)}><Icon n="share" /> Share</button>
+            </div>
+          </div>
+        </div>
+      ) : null}
+
       <div id="t" style={{ display: toast ? "block" : "none" }}>{toast}</div>
 
       {hw !== null && hows[hw] && (
@@ -598,22 +1010,43 @@ function CartView(props: {
   onPlace: () => void;
   onChg: (id: string, d: number) => void;
   onKeepShopping: () => void;
+  landmark: string;
+  setLandmark: (v: string) => void;
+  policyOk: boolean;
+  setPolicyOk: (v: boolean) => void;
+  formErr: Record<string, string>;
 }) {
-  const { done, lastOrder, waLink, cartIds, cart, byId, cartTotal, hasCake, form, setForm, leadDays, placing, onPlace, onChg, onKeepShopping } = props;
+  const { done, lastOrder, waLink, cartIds, cart, byId, cartTotal, hasCake, form, setForm, leadDays, placing, onPlace, onChg, onKeepShopping, landmark, setLandmark, policyOk, setPolicyOk, formErr } = props;
   if (done) {
     return (
       <div className="box" style={{ textAlign: "center" }}>
         <h2><Icon n="check" /> Order placed!</h2>
-        Thank you! Order #{done} is received. We will contact you to confirm.
+        <p>Thank you for choosing Mukuberry!</p>
+        <div className="oid"><small>YOUR ORDER ID</small><b>#{done}</b></div>
+        <div style={{ textAlign: "left", margin: "14px 0" }}>
+          <b>What happens next?</b>
+          <p>1. Order received — we have your details.<br />2. Confirmation — we will call or WhatsApp you to confirm.<br />3. Stay reachable — please keep your phone nearby.</p>
+        </div>
         <p>
           {lastOrder && waLink ? <a className="b" target="_blank" rel="noopener" href={waLink}>Send order on WhatsApp</a> : null}{" "}
           <a className="b o" href="#shop" onClick={onKeepShopping}>Keep shopping</a>
         </p>
+        <small>Your order ID helps us identify your order on WhatsApp.</small>
       </div>
     );
   }
   if (!cartIds.length) {
-    return <><h2><Icon n="cart" /> Your cart</h2><div className="box">It’s empty. <a href="#shop">Go shopping</a></div></>;
+    return (
+      <>
+        <h2><Icon n="cart" /> Your cart</h2>
+        <div className="box" style={{ textAlign: "center" }}>
+          <h3>Your cart is feeling lonely</h3>
+          <p>Discover something delicious and make your day sweeter.</p>
+          <a className="b" href="#shop">Explore the bakery</a>{" "}
+          <a className="b o" href="#fav">View favourites</a>
+        </div>
+      </>
+    );
   }
   const set = (k: string, v: string) => setForm({ ...form, [k]: v } as typeof form);
   return (
@@ -625,7 +1058,9 @@ function CartView(props: {
             const p = byId.get(id)!;
             return (
               <div className="box row" key={id}>
-                <div><b>{esc(p.name)}</b><br /><small>Rs. {p.price} each</small></div>
+                <div><b>{esc(p.name)}</b><br /><small>Rs. {p.price} each · Min {p.minQty} {esc(p.unit)}</small>
+                  {cart[id] < p.minQty ? <><br /><small className="minwarn">Please order at least {p.minQty}</small></> : null}
+                </div>
                 <span className="st">
                   <button onClick={() => onChg(id, -1)}>−</button>{cart[id]}<button onClick={() => onChg(id, 1)}>+</button>
                 </span>
@@ -636,12 +1071,24 @@ function CartView(props: {
           <div className="box row"><h3>Total</h3><h3>Rs. {cartTotal}</h3></div>
         </div>
         <div className="box">
+          <h3>Delivery details <span className="chip">No account needed</span></h3>
+          <div className="osum">
+            {cartIds.map((id) => <div className="cdrow" key={id}><span>{esc(byId.get(id)!.name)} × {cart[id]}</span><b>Rs. {byId.get(id)!.price * cart[id]}</b></div>)}
+            <div className="cdrow"><span>Payment</span><b>{form.type === "cod" ? "Cash on Delivery" : "Advance Booking"}</b></div>
+            {form.type === "adv" && form.date ? <div className="cdrow"><span>Needed on</span><b>{form.date}</b></div> : null}
+            <div className="cdrow"><span>Total</span><b>Rs. {cartTotal}</b></div>
+          </div>
           <label>Name</label>
           <input value={form.name} onChange={(e) => set("name", e.target.value)} />
+          {formErr.name ? <p className="ferr">{formErr.name}</p> : null}
           <label>Phone</label>
-          <input type="tel" value={form.phone} onChange={(e) => set("phone", e.target.value)} />
+          <input type="tel" inputMode="tel" placeholder="03001234567" value={form.phone} onChange={(e) => set("phone", e.target.value)} />
+          {formErr.phone ? <p className="ferr">{formErr.phone}</p> : null}
           <label>Address</label>
           <textarea rows={2} value={form.address} onChange={(e) => set("address", e.target.value)} />
+          {formErr.address ? <p className="ferr">{formErr.address}</p> : null}
+          <label>Nearby landmark (optional)</label>
+          <input value={landmark} placeholder="e.g. Near a well-known building" onChange={(e) => setLandmark(e.target.value)} />
           <label>Order type</label>
           <select value={form.type} onChange={(e) => set("type", e.target.value)}>
             <option value="cod">Cash on Delivery (COD)</option>
@@ -654,7 +1101,13 @@ function CartView(props: {
           </div>
           <label>Notes (message on cake, allergies…)</label>
           <textarea rows={2} value={form.notes} onChange={(e) => set("notes", e.target.value)} />
-          <button className="b" onClick={onPlace} disabled={placing}>{placing ? "Placing…" : "Place order"}</button>
+          <label className="giftcheck"><input type="checkbox" checked={policyOk} onChange={(e) => setPolicyOk(e.target.checked)} /> I agree to be contacted to confirm my order</label>
+          {formErr.policy ? <p className="ferr">{formErr.policy}</p> : null}
+          <div className="pdacts"><a href="#shop">Back to shop</a>
+            <button className="chip" onClick={() => { setForm({ name: "", phone: "", address: "", type: form.type, date: "", notes: "" }); setLandmark(""); try { localStorage.removeItem("mukuberry_checkout_details"); } catch { /* ignore */ } }}>Clear saved details</button>
+          </div>
+          <button className="b" onClick={onPlace} disabled={placing}>{placing ? <><span className="spin" /> Placing your order...</> : "Place order"}</button>
+          <small style={{ display: "block", marginTop: 8, opacity: 0.65 }}>Your details are saved on this device only, to make checkout easier.</small>
         </div>
       </div>
     </div>
