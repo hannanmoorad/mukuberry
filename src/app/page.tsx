@@ -188,10 +188,12 @@ export default function Home() {
     const onHash = () => setPage(window.location.hash.slice(1) || "home");
     onHash();
     window.addEventListener("hashchange", onHash);
+    const cached = loadLS<SiteData | null>("mukuberry_site_cache", null);
+    if (cached && cached.products) setData(cached);
     fetch("/api/public/site")
       .then((r) => r.json())
-      .then((d: SiteData) => setData(d))
-      .catch(() => setLoadError("Could not load the shop. Please refresh."));
+      .then((d: SiteData) => { setData(d); try { localStorage.setItem("mukuberry_site_cache", JSON.stringify(d)); } catch { /* ignore */ } })
+      .catch(() => { if (!cached) setLoadError("Could not load the shop. Please refresh."); });
     return () => window.removeEventListener("hashchange", onHash);
   }, []);
 
@@ -409,6 +411,13 @@ export default function Home() {
   if (!data) {
     return (
       <>
+        <div className="splash" role="status" aria-label="Loading Mukuberry">
+          <img src="/logo.png" alt="" className="splash-logo" />
+          <div className="splash-name">Mukuberry</div>
+          <div className="splash-tag">Baking something sweet…</div>
+          <div className="splash-bar"><span /></div>
+          <div className="splash-dots"><i /><i /><i /></div>
+        </div>
         <header>
           <div className="logo"><img src="/logo.png" alt="Mukuberry logo" /><span>Mukuberry</span></div>
           <nav id="nv">
