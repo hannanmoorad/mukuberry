@@ -547,3 +547,24 @@ body{padding-bottom:env(safe-area-inset-bottom)}
 @keyframes splashSlide{0%{transform:translateX(-110%)}100%{transform:translateX(260%)}}
 @keyframes splashDot{0%,100%{transform:translateY(0);opacity:.5}50%{transform:translateY(-6px);opacity:1}}
 @media (prefers-reduced-motion:reduce){.splash-logo,.splash-bar span,.splash-dots i{animation:none}}
+
+/* ── Liquid glass secondary colour + mobile fixes (Hannan, Dec 11) ── */
+:root{--liquid:#7fd8e8;--liquid2:#a79af3;--liquid-grad:linear-gradient(135deg,rgba(127,216,232,.55),rgba(167,154,243,.55) 55%,rgba(255,158,196,.5))}
+.cdframe{width:100%;height:78vh;min-height:560px;border:2px solid var(--line);border-radius:24px;background:#f4f2ff;margin:10px 0 16px}
+.powered{margin:10px 0 0;font-size:13px;color:#8a7aa8}
+.powered a{color:var(--pri2);font-weight:800;text-decoration:none}
+@media(max-width:899px){
+  header #nv{display:none}
+  header{padding:8px 14px}
+  body{padding-bottom:96px}
+  .botnav{left:12px;right:12px;bottom:calc(10px + env(safe-area-inset-bottom,0px));border-radius:28px;border:1.5px solid rgba(255,255,255,.75);background:var(--liquid-grad);backdrop-filter:blur(18px) saturate(160%);-webkit-backdrop-filter:blur(18px) saturate(160%);box-shadow:0 12px 32px rgba(108,92,224,.28),inset 0 1px 0 rgba(255,255,255,.85);padding:8px}
+  .botnav a{border-radius:20px;color:#3b2f4a}
+  .botnav a.on{background:rgba(255,255,255,.72);color:var(--pri2);box-shadow:inset 0 1px 0 #fff,0 4px 14px rgba(108,92,224,.18)}
+  footer{margin-top:18px;padding:16px 12px 12px;font-size:13px}
+  footer h3{margin:0 0 2px;font-size:17px}
+  footer .soc{margin:8px 0}
+  footer a{margin:3px 7px;display:inline-block}
+  .totop{bottom:calc(96px + env(safe-area-inset-bottom,0px))}
+  .wf{bottom:calc(96px + env(safe-area-inset-bottom,0px))}
+  .floatbar{bottom:calc(92px + env(safe-area-inset-bottom,0px))}
+}

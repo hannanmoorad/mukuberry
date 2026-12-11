@@ -887,6 +887,7 @@ export default function Home() {
               </div>
               <h2><Icon n="cake" /> Design your cake</h2>
               <p className="cdnote">Pick your dream cake below. This sends an enquiry — your cake is confirmed only after the bakery replies and confirms price and date. Reference photo? Send it on WhatsApp with your enquiry.</p>
+              <iframe src="/cake-designer.html" title="Live cake designer" className="cdframe" loading="lazy" />
               <div className="cdlayout">
                 <div className="box">
                   {chips("Shape", "shape", ["Round", "Square", "Heart", "Number"])}
@@ -1144,6 +1145,7 @@ export default function Home() {
         </div>
         {s.phone ? <p><Icon n="phone" />{esc(s.phone)}</p> : null}
         <small>{esc(s.footerText ?? "")}</small>
+        <p className="powered">Powered by <a href="https://hannanmoorad.com" target="_blank" rel="noopener">HM Dev</a></p>
         {waLink(s.whatsapp ?? "") ? (
           <a className="wf" href={waLink(s.whatsapp ?? "")} target="_blank" rel="noopener" aria-label="WhatsApp">
             <SocIcon n="whatsapp" />
