@@ -19,8 +19,10 @@ export async function GET() {
       db.select().from(banners).orderBy(asc(banners.sort)),
       db.select().from(updates).orderBy(asc(updates.date)),
     ]);
+    // Allowlist only: private settings (e.g. orderEmail) must never leak.
+    const PUBLIC_KEYS = new Set(["brand","tagline","heroTitle","heroText","note","about","phone","footerText","instagram","facebook","tiktok","youtube","guide","leadDays","whatsapp","links","address"]);
     const settingsObj: Record<string, string> = {};
-    for (const r of sRows) settingsObj[r.key] = stripEmoji(r.value);
+    for (const r of sRows) if (PUBLIC_KEYS.has(r.key)) settingsObj[r.key] = stripEmoji(r.value);
     return json({
       settings: settingsObj,
       // Strip emojis server-side too, so a stored emoji in the live DB

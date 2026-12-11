@@ -585,3 +585,5 @@ footer .soc a{background:var(--liquid-grad);box-shadow:inset 0 1px 0 rgba(255,25
 }
 footer .powered{vertical-align:baseline}
 footer .powered a{vertical-align:baseline;position:static;transform:none;line-height:inherit;font-size:inherit}
+footer .powered{display:block;text-align:center}
+footer .powered span{display:inline-block}

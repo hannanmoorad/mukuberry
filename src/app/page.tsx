@@ -1094,7 +1094,7 @@ export default function Home() {
         </div>
         {s.phone ? <p><Icon n="phone" />{esc(s.phone)}</p> : null}
         <small>{esc(s.footerText ?? "")}</small>
-        <p className="powered">Powered by <a href="https://hannanmoorad.com" target="_blank" rel="noopener">HM Dev</a></p>
+        <p className="powered"><span>Powered by <a href="https://hannanmoorad.com" target="_blank" rel="noopener">HM Dev</a></span></p>
         {waLink(s.whatsapp ?? "") ? (
           <a className="wf" href={waLink(s.whatsapp ?? "")} target="_blank" rel="noopener" aria-label="WhatsApp">
             <SocIcon n="whatsapp" />
