@@ -24,6 +24,8 @@ const IC: Record<string, string> = {
   x: '<path d="M18 6 6 18M6 6l12 12"/>',
   eye: '<path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7z"/><circle cx="12" cy="12" r="3"/>',
   eyeOff: '<path d="M9.9 4.24A9.5 9.5 0 0 1 12 4c6.5 0 10 8 10 8a18 18 0 0 1-2.16 3.19M6.61 6.61A18 18 0 0 0 2 12s3.5 8 10 8a9.7 9.7 0 0 0 5.39-1.61M2 2l20 20"/><path d="M9.88 9.88a3 3 0 1 0 4.24 4.24"/>',
+  pencil: '<path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5z"/>',
+  trash: '<path d="M3 6h18M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/>',
   external: '<path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6M15 3h6v6M10 14 21 3"/>',
   brownie: '<rect x="3" y="7" width="18" height="12" rx="2"/><path d="M3 13h18M9 7v12M15 7v12M7 4h.01M12 4h.01M17 4h.01"/>',
   cake: '<path d="M20 21v-8a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8"/><path d="M4 16s.5-1 2-1 2.5 2 4 2 2.5-2 4-2 2.5 2 4 2 2-1 2-1M2 21h20M7 8v3M12 8v3M17 8v3M7 4h.01M12 4h.01M17 4h.01"/>',
@@ -565,8 +567,8 @@ export default function AdminPage() {
                             <td>
                               <span className="adm-row-actions">
                                 <button className="adm-icon-btn" onClick={() => toggleVisible(p)} aria-label={p.visible ? "Hide product" : "Show product"} title={p.visible ? "Hide from shop" : "Show in shop"}><Icon n={p.visible ? "eyeOff" : "eye"} /></button>
-                                <button className="b o adm-small" onClick={() => startEdit(p)}>Edit</button>
-                                <button className="b d adm-small" onClick={() => del("p", p.id)}>{confirmDelete === "p" + p.id ? "Sure?" : "Delete"}</button>
+                                <button className="adm-icon-btn" onClick={() => startEdit(p)} aria-label="Edit product" title="Edit"><Icon n="pencil" /></button>
+                                <button className="adm-icon-btn" style={confirmDelete === "p" + p.id ? { background: "#d9534f", color: "#fff", borderColor: "#d9534f" } : undefined} onClick={() => del("p", p.id)} aria-label="Delete product" title={confirmDelete === "p" + p.id ? "Tap again to confirm delete" : "Delete"}><Icon n="trash" /></button>
                               </span>
                             </td>
                           </tr>
