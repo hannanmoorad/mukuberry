@@ -520,3 +520,12 @@ img{max-width:100%}
 .adm-chart-track{height:110px;width:100%;max-width:42px;background:var(--soft);border-radius:9px;display:flex;align-items:flex-end;overflow:hidden}
 .adm-chart-track i{display:block;width:100%;background:linear-gradient(180deg,var(--pri),var(--pri2));border-radius:8px 8px 0 0}
 .adm-warn{border-color:#ffd9d3;background:#fff7f5}
+.adm-alert{background:#fff0ed;border:1px solid #ffc8bd;color:#b34a39;border-radius:10px;padding:10px 12px}
+.adm-cal{display:grid;grid-template-columns:repeat(7,1fr);gap:8px}
+.adm-cal-day{display:flex;flex-direction:column;gap:3px;background:var(--soft);border-radius:11px;padding:10px;min-width:0}
+.adm-cal-day b{font-size:18px}
+.adm-cal-day em{font-style:normal;font-size:10px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+@media (max-width:700px){.adm-cal{grid-template-columns:repeat(2,1fr)}}
+
+/* ── 1000-ideas batch 821–1000 Help/Trust/Analytics/Mobile ── */
+body{padding-bottom:env(safe-area-inset-bottom)}

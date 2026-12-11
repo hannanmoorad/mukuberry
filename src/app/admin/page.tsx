@@ -79,6 +79,11 @@ type NavItem = { id: string; label: string; icon: string; badge?: number };
 const NAV: { group: string; items: NavItem[] }[] = [
   { group: "Overview", items: [{ id: "dashboard", label: "Dashboard", icon: "grid" }] },
   { group: "Sales", items: [{ id: "orders", label: "Orders", icon: "cart" }] },
+  { group: "Operations", items: [
+    { id: "kitchen", label: "Kitchen", icon: "box" },
+    { id: "money", label: "Money", icon: "grid" },
+    { id: "customers", label: "Customers", icon: "cart" },
+  ] },
   { group: "Catalogue", items: [{ id: "products", label: "Products", icon: "box" }] },
   { group: "Online store", items: [
     { id: "banners", label: "Banners", icon: "image" },
@@ -96,6 +101,9 @@ const PAGE_META: Record<string, { eyebrow: string; title: string; sub: string }>
   banners: { eyebrow: "Online store", title: "Banners", sub: "Homepage slider banners. 3–4 banners look best; they slide automatically." },
   updates: { eyebrow: "Online store", title: "Updates", sub: "News and events shown on the homepage." },
   site: { eyebrow: "Operations", title: "Settings", sub: "Store name, hero, contact and social links shown on the shop." },
+  kitchen: { eyebrow: "Operations", title: "Kitchen", sub: "Today's baking list, item totals and booking calendar from real orders." },
+  money: { eyebrow: "Operations", title: "Money", sub: "Order value from real orders. Expenses are device-only owner entries." },
+  customers: { eyebrow: "Operations", title: "Customers", sub: "Customers grouped by phone from real orders." },
   password: { eyebrow: "Operations", title: "Change password", sub: "Set a new admin password. Minimum 10 characters." },
 };
 
@@ -176,6 +184,10 @@ export default function AdminPage() {
   const [paidMark, setPaidMark] = useState<Record<string, boolean>>({});
   const [innerNote, setInnerNote] = useState<Record<string, string>>({});
   const [archiveOld, setArchiveOld] = useState(false);
+  const [readyMark, setReadyMark] = useState<Record<string, boolean>>({});
+  const [expenses, setExpenses] = useState<{ id: string; date: string; label: string; amount: number }[]>([]);
+  const [expForm, setExpForm] = useState({ date: new Date().toISOString().slice(0, 10), label: "", amount: "" });
+  const [custSearch, setCustSearch] = useState("");
 
   const loadAll = async () => {
     const [p, b, u, o, s] = await Promise.all([
@@ -381,6 +393,8 @@ export default function AdminPage() {
       setPaidMark(JSON.parse(localStorage.getItem("mukuberry_admin_paid") || "{}"));
       setInnerNote(JSON.parse(localStorage.getItem("mukuberry_admin_notes") || "{}"));
       setArchiveOld(localStorage.getItem("mukuberry_admin_archive") === "1");
+      setReadyMark(JSON.parse(localStorage.getItem("mukuberry_admin_ready") || "{}"));
+      setExpenses(JSON.parse(localStorage.getItem("mukuberry_admin_expenses") || "[]"));
     } catch { /* device-only extras */ }
   }, []);
   useEffect(() => {
@@ -424,6 +438,23 @@ export default function AdminPage() {
   const shownProducts = products.filter((p) => (pCat === "all" || p.category === pCat) && (!pSearch.trim() || p.name.toLowerCase().includes(pSearch.trim().toLowerCase())));
   const phoneCounts = orders.reduce<Record<string, number>>((m, o) => { const k = o.phone.replace(/\D/g, ""); m[k] = (m[k] ?? 0) + 1; return m; }, {});
   const waNum = (phone: string) => { const d = phone.replace(/\D/g, ""); return d.startsWith("0") ? "92" + d.slice(1) : d; };
+  /* 581-640 Kitchen / Money / Customers — real orders only */
+  const liveOrders = orders.filter((o) => o.status !== "Cancelled");
+  const tomorrowStr = new Date(Date.now() + 864e5).toISOString().slice(0, 10);
+  const bakingToday = liveOrders.filter((o) => o.status !== "Delivered" && (o.neededDate === todayStr || o.createdAt.slice(0, 10) === todayStr)).sort((a, b) => (a.neededDate ?? "9999").localeCompare(b.neededDate ?? "9999") || a.createdAt.localeCompare(b.createdAt));
+  const bakingTomorrow = liveOrders.filter((o) => o.type === "adv" && o.neededDate === tomorrowStr && o.status !== "Delivered");
+  const itemTotals = (os: Order[]) => { const m = new Map<string, number>(); os.forEach((o) => o.items.forEach((i) => m.set(i.name, (m.get(i.name) ?? 0) + i.qty))); return [...m.entries()].sort((a, b) => b[1] - a[1]); };
+  const calDays = Array.from({ length: 14 }, (_, i) => { const d = new Date(Date.now() + i * 864e5); const k = d.toISOString().slice(0, 10); return { k, label: d.toLocaleDateString("en", { weekday: "short" }), day: d.getDate(), os: liveOrders.filter((o) => o.type === "adv" && o.neededDate === k) }; });
+  const monthKey = todayStr.slice(0, 7);
+  const lastMonthKey = new Date(new Date().getFullYear(), new Date().getMonth() - 1, 1).toISOString().slice(0, 7);
+  const monthOrders = liveOrders.filter((o) => o.createdAt.slice(0, 7) === monthKey);
+  const lastMonthOrders = liveOrders.filter((o) => o.createdAt.slice(0, 7) === lastMonthKey);
+  const monthExpenses = expenses.filter((e) => e.date.slice(0, 7) === monthKey);
+  const earning = (() => { const m = new Map<string, number>(); liveOrders.forEach((o) => o.items.forEach((i) => m.set(i.name, (m.get(i.name) ?? 0) + i.price * i.qty))); return [...m.entries()].sort((a, b) => b[1] - a[1]).slice(0, 10); })();
+  const soldQty = (() => { const m = new Map<string, number>(); liveOrders.forEach((o) => o.items.forEach((i) => m.set(i.name.toLowerCase(), (m.get(i.name.toLowerCase()) ?? 0) + i.qty))); return m; })();
+  const customers = (() => { const m = new Map<string, { name: string; phone: string; count: number; spent: number; last: string; delivered: number }>(); liveOrders.forEach((o) => { const c = m.get(o.phone) ?? { name: o.customerName, phone: o.phone, count: 0, spent: 0, last: "", delivered: 0 }; c.count++; c.spent += o.total; if (o.createdAt > c.last) { c.last = o.createdAt; c.name = o.customerName; } if (o.status === "Delivered") c.delivered++; m.set(o.phone, c); }); return [...m.values()].sort((a, b) => b.last.localeCompare(a.last)); })();
+  const shownCustomers = customers.filter((c) => !custSearch.trim() || c.name.toLowerCase().includes(custSearch.trim().toLowerCase()) || c.phone.includes(custSearch.trim()));
+  const downloadCsv = (name: string, rows: unknown[][]) => { const esc = (v: unknown) => `"${String(v ?? "").replace(/"/g, '""')}"`; const blob = new Blob(["\uFEFF" + rows.map((r) => r.map(esc).join(",")).join("\r\n")], { type: "text/csv;charset=utf-8" }); const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = name; a.click(); URL.revokeObjectURL(a.href); };
   const exportCSV = () => {
     const esc = (v: unknown) => `"${String(v ?? "").replace(/"/g, '""')}"`;
     const rows = [["Order ID", "Customer", "Phone", "Address", "Type", "Needed", "Notes", "Total", "Status", "Placed"], ...filteredOrders.map((o) => [o.id, o.customerName, o.phone, o.address, o.type, o.neededDate ?? "", o.notes, o.total, o.status, o.createdAt])];
@@ -595,6 +626,22 @@ export default function AdminPage() {
                   {topProducts.length ? topProducts.map(([n, q], i) => <div className="adm-recent-row" key={n}><span><b>{i + 1}. {stripEmoji(n)}</b></span><b>{q} sold</b></div>) : <p className="adm-muted">No sales yet.</p>}
                 </div>
               </div>
+              <div className="adm-grid2">
+                <div className="adm-card"><h3>Analytics (real orders)</h3>
+                  <div className="adm-recent-row"><span>Average order value</span><b>Rs. {liveOrders.length ? Math.round(liveOrders.reduce((s, o) => s + o.total, 0) / liveOrders.length).toLocaleString() : 0}</b></div>
+                  <div className="adm-recent-row"><span>Repeat rate</span><b>{customers.length ? Math.round((customers.filter((c) => c.count >= 2).length / customers.length) * 100) : 0}%</b></div>
+                  <div className="adm-recent-row"><span>Cancelled orders</span><b>{orders.filter((o) => o.status === "Cancelled").length}</b></div>
+                  <div className="adm-recent-row"><span>Busiest hour</span><b>{(() => { const h = new Array(24).fill(0); liveOrders.forEach((o) => { h[new Date(o.createdAt).getHours()]++; }); const best = h.indexOf(Math.max(...h)); return liveOrders.length ? `${best}:00 (${h[best]} orders)` : "—"; })()}</b></div>
+                  <div className="adm-recent-row"><span>Last 7 days</span><b>{liveOrders.filter((o) => Date.now() - new Date(o.createdAt).getTime() < 7 * 864e5).length} orders · Rs. {liveOrders.filter((o) => Date.now() - new Date(o.createdAt).getTime() < 7 * 864e5).reduce((s, o) => s + o.total, 0).toLocaleString()}</b></div>
+                  <p className="adm-muted">Visitor/page tracking is not added — it needs an analytics service and customer consent.</p>
+                  <button className="b o adm-small" onClick={async () => { if (!("Notification" in window)) return flash("Notifications not supported here"); const r = await Notification.requestPermission(); flash(r === "granted" ? "Browser notifications on" : "Notifications not allowed"); if (r === "granted") new Notification("Mukuberry admin", { body: "New order alerts are on for this device." }); }}>Enable new-order notifications</button>
+                </div>
+                <div className="adm-card"><h3>Launch checklist (device only)</h3>
+                  {["Test order placed and email received", "WhatsApp number set in Settings", "Instagram / TikTok / Facebook links set", "Menu prices and minimums checked", "Delivery areas and charges decided", "Bank / Easypaisa / JazzCash details decided", "Product photos added", "Domain mukuberry.cv opening"].map((item) => (
+                    <label className="adm-check" key={item} style={{ display: "flex", padding: "6px 0" }}><input type="checkbox" checked={!!readyMark["launch:" + item]} onChange={(e) => { const n = { ...readyMark, ["launch:" + item]: e.target.checked }; setReadyMark(n); localStorage.setItem("mukuberry_admin_ready", JSON.stringify(n)); }} /> {item}</label>
+                  ))}
+                </div>
+              </div>
               <div className="adm-card"><h3>Advance bookings</h3>
                 {advanceOrders.length ? advanceOrders.slice(0, 8).map((o) => (
                   <div className="adm-recent-row" key={o.id}>
@@ -752,8 +799,29 @@ export default function AdminPage() {
                     {phoneCounts[o.phone.replace(/\D/g, "")] > 1 ? <span className="adm-pill ok">Returning customer</span> : null}
                     <button className="b o adm-small" onClick={() => { const n = { ...paidMark, [o.id]: !paidMark[o.id] }; setPaidMark(n); localStorage.setItem("mukuberry_admin_paid", JSON.stringify(n)); }}>{paidMark[o.id] ? "Paid (device mark)" : "Mark paid"}</button>
                     <a className="b o adm-small" href={`tel:${o.phone.replace(/[^\d+]/g, "")}`}>Call customer</a>
-                    <select className="adm-status-select" defaultValue="" onChange={(e) => { const v = e.target.value; e.target.value = ""; if (!v) return; const msgs: Record<string, string> = { confirmed: `Hello ${o.customerName}, your Mukuberry order #${o.id} is confirmed. Thank you!`, advance: `Hello ${o.customerName}, your Mukuberry order #${o.id} total is Rs. ${o.total}. Please share advance payment to confirm booking.`, delivery: `Hello ${o.customerName}, your Mukuberry order #${o.id} is out for delivery. Please keep your phone nearby.`, thanks: `Hello ${o.customerName}, thank you for choosing Mukuberry! We hope you enjoy your treats.` }; window.open(`https://wa.me/${waNum(o.phone)}?text=${encodeURIComponent(msgs[v])}`, "_blank", "noopener"); }}>
-                      <option value="" disabled>Reply template…</option><option value="confirmed">Order confirmed</option><option value="advance">Advance payment</option><option value="delivery">Out for delivery</option><option value="thanks">Thank you</option>
+                    <select className="adm-status-select" defaultValue="" onChange={(e) => { const v = e.target.value; e.target.value = ""; if (!v) return; const N = o.customerName, I = o.id, T = o.total; const msgs: Record<string, string> = {
+                      received: `Hello ${N}, we have received your Mukuberry order #${I}. We will confirm shortly. Thank you!`,
+                      confirmed: `Hello ${N}, your Mukuberry order #${I} is confirmed. Thank you!`,
+                      advance: `Hello ${N}, your Mukuberry order #${I} total is Rs. ${T}. Please share advance payment to confirm booking.`,
+                      advReceived: `Hello ${N}, we have received your advance payment for order #${I}. Thank you!`,
+                      baking: `Hello ${N}, baking for your Mukuberry order #${I} has started. We will update you when it is ready.`,
+                      ready: `Hello ${N}, your Mukuberry order #${I} is ready. Please contact us for pickup or delivery.`,
+                      delivery: `Hello ${N}, your Mukuberry order #${I} is out for delivery. Please keep your phone nearby.`,
+                      thanks: `Hello ${N}, thank you for choosing Mukuberry! We hope you enjoy your treats.`,
+                      review: `Hello ${N}, we hope you enjoyed your Mukuberry order #${I}. We would love your feedback!`,
+                      delay: `Hello ${N}, sorry for the delay with your Mukuberry order #${I}. We will update you shortly. Thank you for understanding.`,
+                      cancel: `Hello ${N}, regarding your Mukuberry order #${I} cancellation, please contact us so we can help.`,
+                      refund: `Hello ${N}, we received your refund request for order #${I}. We will review and update you.`,
+                      fullDate: `Hello ${N}, sorry, that date is fully booked. Please share another date and we will check.`,
+                      outArea: `Hello ${N}, your area may be outside our delivery range. Please contact us to discuss options.`,
+                      price: `Hello ${N}, thank you for asking. Please share which item and quantity, and we will confirm the price.`,
+                      customCake: `Hello ${N}, thank you for the custom cake enquiry. Please share design, size and date; we will confirm availability and quotation.`,
+                      allergy: `Hello ${N}, please tell us the exact allergens so we can check what we can safely make before confirming.`,
+                      pickup: `Hello ${N}, reminder for your Mukuberry order #${I} pickup. Please contact us to coordinate.`,
+                      deliveryRemind: `Hello ${N}, reminder for your Mukuberry order #${I} delivery. Please keep your phone nearby.`,
+                      closed: `Hello ${N}, thank you for contacting Mukuberry. We are closed today and will reply when we reopen.`,
+                    }; window.open(`https://wa.me/${waNum(o.phone)}?text=${encodeURIComponent(msgs[v])}`, "_blank", "noopener"); }}>
+                      <option value="" disabled>Reply template…</option><option value="received">Order received</option><option value="confirmed">Order confirmed</option><option value="advance">Advance request</option><option value="advReceived">Advance received</option><option value="baking">Baking started</option><option value="ready">Order ready</option><option value="delivery">Out for delivery</option><option value="thanks">Delivered thank-you</option><option value="review">Review request</option><option value="delay">Delay notice</option><option value="cancel">Cancel notice</option><option value="refund">Refund reply</option><option value="fullDate">Full date reply</option><option value="outArea">Out of area reply</option><option value="price">Price reply</option><option value="customCake">Custom cake reply</option><option value="allergy">Allergy reply</option><option value="pickup">Pickup reminder</option><option value="deliveryRemind">Delivery reminder</option><option value="closed">Closed today</option>
                     </select>
                     <a className="b o adm-small" target="_blank" rel="noopener" href={`https://wa.me/${o.phone.replace(/\D/g, "").startsWith("0") ? "92" + o.phone.replace(/\D/g, "").slice(1) : o.phone.replace(/\D/g, "")}?text=${encodeURIComponent(`Hello ${o.customerName}, regarding your Mukuberry order #${o.id}.`)}`}>WhatsApp customer</a>
                     <button className="b o adm-small" onClick={() => { navigator.clipboard?.writeText(o.address).catch(() => {}); setMsg("Address copied"); }}>Copy address</button>
@@ -762,6 +830,71 @@ export default function AdminPage() {
                   </div>
                 </div>
               ))}
+            </div>
+          )}
+
+          {tab === "kitchen" && (
+            <>
+              <div className="adm-card"><h3>Today&apos;s baking list · {bakingToday.length} orders</h3>
+                {bakingToday.length ? bakingToday.map((o) => (
+                  <div className="adm-order-detail" key={o.id}>
+                    <p><b>#{o.id} {stripEmoji(o.customerName)}</b> · {o.type === "adv" ? `Advance · needed ${o.neededDate ?? ""}` : "COD"} · {o.status}
+                      <label className="adm-check" style={{ marginLeft: 10 }}><input type="checkbox" checked={!!readyMark[o.id]} onChange={(e) => { const n = { ...readyMark, [o.id]: e.target.checked }; setReadyMark(n); localStorage.setItem("mukuberry_admin_ready", JSON.stringify(n)); }} /> Ready</label></p>
+                    <p>{o.items.map((i) => `${stripEmoji(i.name)} × ${i.qty}`).join(", ")}</p>
+                    {o.notes && /allerg|peanut|walnut|almond|egg|milk|dairy/i.test(o.notes) ? <p className="adm-alert">Allergy note — check before baking: {stripEmoji(o.notes)}</p> : o.notes ? <p><Icon n="note" /> {stripEmoji(o.notes)}</p> : null}
+                  </div>
+                )) : <p className="adm-muted">No baking orders for today.</p>}
+              </div>
+              <div className="adm-grid2">
+                <div className="adm-card"><h3>Today&apos;s item totals</h3>{itemTotals(bakingToday).map(([n, q]) => <div className="adm-recent-row" key={n}><span>{stripEmoji(n)}</span><b>{q}</b></div>)}</div>
+                <div className="adm-card"><h3>Tomorrow preview · {bakingTomorrow.length} advance orders</h3>{itemTotals(bakingTomorrow).map(([n, q]) => <div className="adm-recent-row" key={n}><span>{stripEmoji(n)}</span><b>{q}</b></div>)}</div>
+              </div>
+              <div className="adm-card"><h3>Booking calendar · next 14 days</h3>
+                <div className="adm-cal">{calDays.map((d) => <span key={d.k} className="adm-cal-day"><small>{d.label}</small><b>{d.day}</b><small>{d.os.length} bookings</small>{d.os.slice(0, 3).map((o) => <em key={o.id}>{stripEmoji(o.customerName)}</em>)}</span>)}</div>
+              </div>
+            </>
+          )}
+
+          {tab === "money" && (
+            <>
+              <div className="adm-stats">
+                <div className="adm-stat"><p>Today order value</p><b>Rs. {liveOrders.filter((o) => o.createdAt.slice(0, 10) === todayStr).reduce((s, o) => s + o.total, 0).toLocaleString()}</b><small>Non-cancelled orders</small></div>
+                <div className="adm-stat"><p>This month</p><b>Rs. {monthOrders.reduce((s, o) => s + o.total, 0).toLocaleString()}</b><small>{monthOrders.length} orders · last month Rs. {lastMonthOrders.reduce((s, o) => s + o.total, 0).toLocaleString()} ({lastMonthOrders.length})</small></div>
+                <div className="adm-stat"><p>Month expenses</p><b>Rs. {monthExpenses.reduce((s, e) => s + e.amount, 0).toLocaleString()}</b><small>Device-only entries</small></div>
+                <div className="adm-stat"><p>Paid marks</p><b>{liveOrders.filter((o) => paidMark[o.id]).length} / {liveOrders.length}</b><small>Device-only marks, not proof of payment</small></div>
+              </div>
+              <div className="adm-grid2">
+                <div className="adm-card"><h3>Expense entry (device only)</h3>
+                  <label>Date</label><input type="date" value={expForm.date} onChange={(e) => setExpForm({ ...expForm, date: e.target.value })} />
+                  <label>Label</label><input value={expForm.label} onChange={(e) => setExpForm({ ...expForm, label: e.target.value })} placeholder="e.g. Baking supplies" />
+                  <label>Amount (Rs.)</label><input type="number" min="1" value={expForm.amount} onChange={(e) => setExpForm({ ...expForm, amount: e.target.value })} />
+                  <div className="adm-actions"><button className="b" onClick={() => { const amt = Math.round(+expForm.amount); if (!expForm.label.trim() || !(amt > 0)) return flash("Label and amount needed"); const n = [...expenses, { id: String(Date.now()), date: expForm.date, label: expForm.label.trim(), amount: amt }]; setExpenses(n); localStorage.setItem("mukuberry_admin_expenses", JSON.stringify(n)); setExpForm({ ...expForm, label: "", amount: "" }); flash("Expense added (device only)"); }}>Add expense</button>
+                  <button className="b o" onClick={() => downloadCsv(`mukuberry-monthly-${monthKey}.csv`, [["Month", monthKey], ["Orders", monthOrders.length], ["Order value", monthOrders.reduce((s, o) => s + o.total, 0)], ["Expenses (device)", monthExpenses.reduce((s, e) => s + e.amount, 0)], [], ["Item", "Qty", "Value"], ...itemTotals(monthOrders).map(([n, q]) => [n, q, earning.find((e) => e[0] === n)?.[1] ?? 0])])}>Download monthly report</button></div>
+                  {monthExpenses.map((e) => <div className="adm-recent-row" key={e.id}><span><b>{e.label}</b><small>{e.date}</small></span><b>Rs. {e.amount}</b><button className="b d adm-small" onClick={() => { const n = expenses.filter((x) => x.id !== e.id); setExpenses(n); localStorage.setItem("mukuberry_admin_expenses", JSON.stringify(n)); }}>Delete</button></div>)}
+                </div>
+                <div className="adm-card"><h3>Best earning items</h3>
+                  {earning.length ? earning.map(([n, v], i) => <div className="adm-recent-row" key={n}><span>{i + 1}. {stripEmoji(n)}</span><b>Rs. {v.toLocaleString()}</b></div>) : <p className="adm-muted">No sales yet.</p>}
+                  <h3 style={{ marginTop: 16 }}>Slow items</h3>
+                  {products.filter((p) => p.visible && (soldQty.get(p.name.toLowerCase()) ?? 0) <= 2).map((p) => <div className="adm-recent-row" key={p.id}><span>{stripEmoji(p.name)}</span><small>{soldQty.get(p.name.toLowerCase()) ?? 0} sold</small></div>)}
+                </div>
+              </div>
+            </>
+          )}
+
+          {tab === "customers" && (
+            <div className="adm-card adm-table-card">
+              <div className="adm-table-head"><h3>Customers · {customers.length}</h3>
+                <span className="adm-muted">{customers.filter((c) => c.count >= 2).length} repeat · {customers.filter((c) => Date.now() - new Date(c.last).getTime() > 30 * 864e5).length} inactive 30+ days</span>
+                <button className="b o adm-small" onClick={() => downloadCsv("mukuberry-customers.csv", [["Name", "Phone", "Orders", "Total spent", "Last order"], ...shownCustomers.map((c) => [c.name, c.phone, c.count, c.spent, c.last.slice(0, 10)])])}>Export CSV</button>
+              </div>
+              <div className="adm-filters"><input type="search" placeholder="Search name or phone" value={custSearch} onChange={(e) => setCustSearch(e.target.value)} /></div>
+              {shownCustomers.length ? shownCustomers.map((c) => (
+                <div className="adm-recent-row" key={c.phone}>
+                  <span><b>{stripEmoji(c.name)}</b><small>{c.phone} · last {c.last.slice(0, 10)}{c.count >= 2 ? " · repeat buyer" : ""}</small></span>
+                  <span>{c.count} orders</span><b>Rs. {c.spent.toLocaleString()}</b>
+                  {c.delivered ? <a className="b o adm-small" target="_blank" rel="noopener" href={`https://wa.me/${waNum(c.phone)}?text=${encodeURIComponent(`Thank you, ${c.name}, for choosing Mukuberry! We hope you enjoyed your treats.`)}`}>Thank-you</a> : null}
+                </div>
+              )) : <p className="adm-muted">No customers yet.</p>}
             </div>
           )}
 

@@ -142,6 +142,9 @@ export default function Home() {
   const [trackErr, setTrackErr] = useState("");
   const [tracking, setTracking] = useState(false);
   const [help, setHelp] = useState({ faq: 0, name: "", msg: "", flavour: "", taste: "chocolate", occasion: "birthday", budget: "", people: "6", random: "" });
+  const [event, setEvent] = useState({ type: "Birthday", name: "", phone: "", date: "", guests: "", budget: "", notes: "" });
+  const [helpQ, setHelpQ] = useState("");
+  const [botA, setBotA] = useState("");
   const placingRef = useRef(false);
   useEffect(() => {
     setSavedItems(loadLS("mukuberry_saved_items", []));
@@ -642,7 +645,41 @@ export default function Home() {
               </div>
             )}
           </>
-        ) : page === "policies" ? (() => {
+        ) : page === "links" || page === "events" ? (() => {
+          const wa = waLink(s.whatsapp ?? "");
+          if (page === "links") return (
+            <div className="box" style={{ maxWidth: 440, margin: "24px auto", textAlign: "center" }}>
+              <img src="/logo.png" alt="Mukuberry logo" style={{ width: 84, height: 84, objectFit: "contain" }} />
+              <h2>{esc(s.brand ?? "Mukuberry")}</h2><p>{esc(s.tagline ?? "")}</p>
+              <div style={{ display: "grid", gap: 10, marginTop: 16 }}>
+                <a className="b" href="#shop">Shop treats</a>
+                <a className="b o" href="#designer">Design your cake</a>
+                <a className="b o" href="#events">Events &amp; bulk orders</a>
+                <a className="b o" href="#track">Track your order</a>
+                {wa ? <a className="b o" href={wa} target="_blank" rel="noopener">WhatsApp us</a> : null}
+                {socials.map((k) => <a key={k} className="b o" href={s[k]} target="_blank" rel="noopener">{k[0].toUpperCase() + k.slice(1)}</a>)}
+              </div>
+            </div>
+          );
+          const summary = `Mukuberry events enquiry\nName: ${event.name}\nPhone: ${event.phone}\nEvent: ${event.type}${event.date ? `\nDate: ${event.date}` : ""}${event.guests ? `\nGuests: ${event.guests}` : ""}${event.budget ? `\nBudget: Rs. ${event.budget}` : ""}${event.notes ? `\nNotes: ${event.notes}` : ""}\nPlease confirm availability and quotation.`;
+          return (
+            <>
+              <div className="crumbs"><button className="backbtn" onClick={() => { window.location.hash = "home"; }}><Icon n="chevLeft" /> Back</button><span><a href="#home">Home</a> <Icon n="chev" /> <b>Events &amp; bulk</b></span></div>
+              <h2>Events &amp; bulk orders</h2>
+              <p className="cdnote">Weddings, birthdays, school and office orders. Send an enquiry and the bakery will confirm availability and quotation on WhatsApp — no price is promised here.</p>
+              <div className="box">
+                <div className="cats">{["Wedding", "Birthday", "School", "Office", "Other"].map((t) => <button key={t} className={`chip ${event.type === t ? "on" : ""}`} onClick={() => setEvent({ ...event, type: t })}>{t}</button>)}</div>
+                <input className="cdinput" placeholder="Your name" value={event.name} onChange={(e) => setEvent({ ...event, name: e.target.value })} />
+                <input className="cdinput" style={{ marginTop: 8 }} placeholder="Phone (03xx-xxxxxxx)" inputMode="tel" autoComplete="tel" value={event.phone} onChange={(e) => setEvent({ ...event, phone: e.target.value })} />
+                <input className="cdinput" style={{ marginTop: 8 }} type="date" value={event.date} onChange={(e) => setEvent({ ...event, date: e.target.value })} />
+                <input className="cdinput" style={{ marginTop: 8 }} type="number" min="1" placeholder="Expected guests" value={event.guests} onChange={(e) => setEvent({ ...event, guests: e.target.value })} />
+                <input className="cdinput" style={{ marginTop: 8 }} type="number" min="1" placeholder="Budget in Rs. (optional)" value={event.budget} onChange={(e) => setEvent({ ...event, budget: e.target.value })} />
+                <textarea className="cdinput" style={{ marginTop: 8 }} rows={3} placeholder="Tell us what you need..." value={event.notes} onChange={(e) => setEvent({ ...event, notes: e.target.value })} />
+                {wa && event.name.trim() && event.phone.trim() ? <a className="b" style={{ marginTop: 12 }} href={`${wa}${wa.includes("?") ? "&" : "?"}text=${encodeURIComponent(summary)}`} target="_blank" rel="noopener">Send enquiry on WhatsApp</a> : <p className="cdnote">Add your name and phone to send.</p>}
+              </div>
+            </>
+          );
+        })() : page === "policies" ? (() => {
           const wa = waLink(s.whatsapp ?? "");
           const items: [string, string][] = [
             ["Privacy", "We use your name, phone and address only to confirm and deliver your order. Your saved details, favourites and order history on this website stay on your own device. We do not sell your information."],
@@ -658,6 +695,7 @@ export default function Home() {
             ["Delivery", "Delivery areas, charges and timing are confirmed by the bakery when we confirm your order. Please keep your phone nearby and answer our confirmation call."],
             ["Your data on this device", "This website saves your cart, favourites, checkout details and order history in your browser (local storage) to make ordering easier. You can delete it anytime from My account."],
             ["Messages", "By placing an order you agree that we may call or WhatsApp you to confirm and deliver that order."],
+            ["Stay safe", "We will never ask for your PIN, OTP or card details. Prices are shown before you order, and the bakery confirms every order, delivery charge and advance amount with you directly."],
             ["Complaints", "Use the feedback form on Help & guides or WhatsApp us with your order ID. We read every message."],
           ];
           return (
@@ -695,10 +733,17 @@ export default function Home() {
                   {wa ? <a className="b" href={wa} target="_blank" rel="noopener"><SocIcon n="whatsapp" /> WhatsApp us</a> : null}
                   {s.phone ? <a className="b o" href={`tel:${String(s.phone).replace(/[^\d+]/g, "")}`}><Icon n="phone" /> {esc(s.phone)}</a> : null}
                   <a className="b o" href="#track">Track order</a><a className="b o" href="#designer">Cake designer</a><a className="b o" href="#shop">Shop</a>
+                  <button className="b o" onClick={() => { const w = window.open("", "_blank"); if (!w) return; const rows = live.map((p) => `<tr><td>${esc(p.name)}</td><td>Rs. ${p.price}</td><td>Min ${p.minQty} ${esc(p.unit)}</td></tr>`).join(""); w.document.write(`<html><head><title>Mukuberry Menu</title><style>body{font-family:Arial;padding:36px;color:#3b2f4a}table{width:100%;border-collapse:collapse}td,th{padding:12px;border-bottom:1px solid #ddd;text-align:left}</style></head><body><h1>Mukuberry Menu</h1><table><tr><th>Product</th><th>Price</th><th>Minimum</th></tr>${rows}</table><script>window.onload=()=>window.print()<\/script></body></html>`); w.document.close(); }}>Print menu</button>
                 </div>
               </div>
               <h2>Frequently asked questions</h2>
-              {faqs.map(([q, a], i) => (
+              <input className="cdinput" type="search" placeholder="Search help..." value={helpQ} onChange={(e) => setHelpQ(e.target.value)} />
+              <div className="box" style={{ marginTop: 12 }}><h3>Quick answers</h3>
+                <div className="cats">{([["How to order", "Add treats to cart and check out. No account needed. We confirm every order on call or WhatsApp."], ["Cake date", `Order cakes at least ${leadDays} days ahead and pick your date at checkout.`], ["Payment", "Cash on Delivery, or Advance Booking for cakes. Advance details are confirmed by the bakery on WhatsApp. Never share your PIN or OTP with anyone."], ["Track order", "Use Track order with your order ID and mobile number. Lost your ID? Message us on WhatsApp with your phone number and we will find it."], ["Allergy", "Tell us the exact allergens on WhatsApp before ordering and write them in order notes."], ["Change or cancel", "Message us on WhatsApp as early as possible with your order ID."]] as [string, string][]).map(([q, a]) => <button key={q} className="chip" onClick={() => setBotA(a)}>{q}</button>)}</div>
+                {botA ? <p style={{ marginTop: 10 }}>{botA}</p> : null}
+                {wa ? <a className="b o" style={{ marginTop: 10 }} href={wa} target="_blank" rel="noopener">Still need help? WhatsApp us</a> : null}
+              </div>
+              {faqs.filter(([q, a]) => !helpQ.trim() || (q + a).toLowerCase().includes(helpQ.trim().toLowerCase())).map(([q, a], i) => (
                 <div className="box" key={q}>
                   <button className="faqbtn" onClick={() => setHelp({ ...help, faq: help.faq === i ? -1 : i })}>{q}<span>{help.faq === i ? "−" : "+"}</span></button>
                   {help.faq === i ? <p>{a}</p> : null}
@@ -1084,6 +1129,8 @@ export default function Home() {
           <a href="#account">My account</a>
           <a href="#help">Help &amp; guides</a>
           <a href="#policies">Policies</a>
+          <a href="#events">Events &amp; bulk</a>
+          <a href="#links">All links</a>
           <a href="#designer">Cake designer</a>
           {footerLinks.map((l, i) => (
             <a key={i} href={l.b} target={/^https?:/.test(l.b) ? "_blank" : undefined} rel="noopener">{esc(l.a)}</a>

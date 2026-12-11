@@ -17,6 +17,9 @@ export const metadata: Metadata = {
   },
   twitter: { card: "summary", title: "Mukuberry", description: "Homemade brownies, cakes & cookies." },
   robots: { index: true, follow: true },
+  manifest: "/manifest.webmanifest",
+  appleWebApp: { capable: true, title: "Mukuberry", statusBarStyle: "default" },
+  icons: { icon: "/logo.png", apple: "/logo.png" },
 };
 
 export const viewport: Viewport = {
