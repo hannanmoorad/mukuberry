@@ -33,8 +33,6 @@ const IC: Record<string, string> = {
   check: '<circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/>',
   phone: '<path d="M22 17v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1 1 .4 1.9.7 2.8a2 2 0 0 1-.4 2.1L8.1 9.9a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.4c.9.3 1.9.6 2.8.7A2 2 0 0 1 22 17z"/>',
   note: '<path d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/>',
-  sun: '<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>',
-  moon: '<path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9z"/>',
   heart: '<path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1-1.1a5.5 5.5 0 0 0-7.8 7.8l1 1.1L12 21l7.8-7.5 1-1.1a5.5 5.5 0 0 0 0-7.8z"/>',
   lock: '<rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/>',
   sliders: '<path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6"/>',
@@ -88,9 +86,9 @@ export default function Home() {
   const [cat, setCat] = useState("all");
   const [cart, setCart] = useState<Record<string, number>>({});
   const [fav, setFav] = useState<Record<string, number>>({});
-  const [dark, setDark] = useState(false);
   const [toast, setToast] = useState("");
   const [hw, setHw] = useState<number | null>(null);
+  const [showTop, setShowTop] = useState(false);
   const [done, setDone] = useState<string | null>(null);
   const [lastOrder, setLastOrder] = useState<{ id: string; total: number; items: { n: string; q: number; p: number }[]; n: string; p: string; a: string; t: string; d: string; m: string } | null>(null);
   const [placing, setPlacing] = useState(false);
@@ -101,8 +99,6 @@ export default function Home() {
   useEffect(() => {
     setCart(loadLS("mukuberry_cart", {}));
     setFav(loadLS("mukuberry_fav", {}));
-    const theme = loadLS<string | null>("mukuberry_theme", null);
-    setDark(theme === "dark" || (!theme && window.matchMedia("(prefers-color-scheme: dark)").matches));
     const onHash = () => setPage(window.location.hash.slice(1) || "home");
     onHash();
     window.addEventListener("hashchange", onHash);
@@ -113,10 +109,13 @@ export default function Home() {
     return () => window.removeEventListener("hashchange", onHash);
   }, []);
 
+  // 1000-ideas #17 Back to top — show only after scrolling down.
   useEffect(() => {
-    document.documentElement.dataset.theme = dark ? "dark" : "light";
-    try { localStorage.setItem("mukuberry_theme", dark ? "dark" : "light"); } catch { /* ignore */ }
-  }, [dark]);
+    const onScroll = () => setShowTop(window.scrollY > 400);
+    onScroll();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
+  }, []);
 
   useEffect(() => { try { localStorage.setItem("mukuberry_cart", JSON.stringify(cart)); } catch { /* ignore */ } }, [cart]);
   useEffect(() => { try { localStorage.setItem("mukuberry_fav", JSON.stringify(fav)); } catch { /* ignore */ } }, [fav]);
@@ -334,9 +333,6 @@ export default function Home() {
           <a href="#cart" className={page === "cart" ? "on" : ""}>
             <Icon n="cart" /> Cart{cartCount ? ` (${cartCount})` : ""}
           </a>
-          <a role="button" aria-label="Toggle theme" style={{ cursor: "pointer" }} onClick={() => setDark(!dark)}>
-            <Icon n={dark ? "sun" : "moon"} />
-          </a>
         </nav>
       </header>
       <div id="nt" className="note" style={{ display: note ? "block" : "none" }}>{esc(note)}</div>
@@ -402,6 +398,31 @@ export default function Home() {
             </div>
             <h2>Fresh favourites</h2>
             <div className="g">{live.slice(0, 4).map(card)}</div>
+            {/* 1000-ideas #14 Order timing note — from the real leadDays
+                setting, so it stays true if Hannan changes it in admin. */}
+            <div className="box timing-note">
+              <Icon n="note" />
+              <div>
+                <b>Order at least {leadDays} days ahead</b>
+                <small>Cakes need Advance Booking. Brownies and cookies can be ordered on Cash on Delivery.</small>
+              </div>
+            </div>
+            {/* 1000-ideas #20 Custom cake invite — uses the real cake
+                product from the database, never a hardcoded price. */}
+            {(() => {
+              const cake = live.find((p) => p.category === "cake");
+              if (!cake) return null;
+              return (
+                <div className="box cake-invite">
+                  <span className="di"><Icon n="cake" /></span>
+                  <div>
+                    <h3>Planning a special cake?</h3>
+                    <p>{esc(cake.name)} — Rs. {cake.price}, made to order. Tell us your message, flavour wishes or allergies in Notes at checkout.</p>
+                    <a className="b" href="#shop" onClick={() => setCat("cake")}>See cakes</a>
+                  </div>
+                </div>
+              );
+            })()}
             <h2>Updates &amp; events</h2>
             {data.updates.length ? data.updates.map((u) => (
               <div className="box" key={u.id}>
@@ -460,6 +481,12 @@ export default function Home() {
           <a className="wf" href={waLink(s.whatsapp ?? "")} target="_blank" rel="noopener" aria-label="WhatsApp">
             <SocIcon n="whatsapp" />
           </a>
+        ) : null}
+        {/* 1000-ideas #17 Back to top */}
+        {showTop ? (
+          <button className="totop" onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })} aria-label="Back to top" title="Back to top">
+            <Icon n="chevUp" />
+          </button>
         ) : null}
       </footer>
 
