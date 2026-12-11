@@ -6,6 +6,14 @@ const nextConfig: NextConfig = {
   reactStrictMode: true,
   // Clean URLs (no #): storefront routes render the same app shell and
   // the client router reads the pathname.
+  async headers() {
+    return [{ source: "/(.*)", headers: [
+      { key: "X-Content-Type-Options", value: "nosniff" },
+      { key: "X-Frame-Options", value: "SAMEORIGIN" },
+      { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
+      { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=()" },
+    ] }];
+  },
   async rewrites() {
     return ["shop", "cart", "fav", "designer", "track", "account", "help", "policies", "links", "events"].map(
       (p) => ({ source: `/${p}`, destination: "/" }),

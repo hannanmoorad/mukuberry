@@ -59,7 +59,7 @@ export const SEED_UPDATES = [
 /** Public fallback used ONLY when no DATABASE_URL is configured (dev preview). */
 export function seedPublicPayload() {
   const settings: Record<string, string> = {};
-  for (const [k, v] of Object.entries(SEED_SETTINGS)) settings[k] = stripEmoji(v);
+  for (const [k, v] of Object.entries(SEED_SETTINGS)) if (k !== "orderEmail") settings[k] = stripEmoji(v);
   return {
     settings,
     products: SEED_PRODUCTS.map((p) => ({
