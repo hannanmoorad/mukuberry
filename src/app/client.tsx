@@ -179,8 +179,8 @@ export default function Home({ initial }: { initial: SiteData }) {
   const [done, setDone] = useState<string | null>(null);
   const [lastOrder, setLastOrder] = useState<{ id: string; total: number; items: { n: string; q: number; p: number }[]; n: string; p: string; a: string; t: string; d: string; m: string } | null>(null);
   const [placing, setPlacing] = useState(false);
-  const [form, setForm] = useState({ name: "", phone: "", address: "", type: "cod", date: "", notes: "" });
-  useEffect(() => { try { localStorage.setItem("mukuberry_checkout_details", JSON.stringify({ name: form.name, phone: form.phone, address: form.address, notes: form.notes, landmark })); } catch { /* ignore */ } }, [form.name, form.phone, form.address, form.notes, landmark]);
+  const [form, setForm] = useState({ name: "", phone: "", email: "", address: "", type: "cod", date: "", notes: "" });
+  useEffect(() => { try { localStorage.setItem("mukuberry_checkout_details", JSON.stringify({ name: form.name, phone: form.phone, email: "", address: form.address, notes: form.notes, landmark })); } catch { /* ignore */ } }, [form.name, form.phone, form.address, form.notes, landmark]);
   const toastTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const bannerRef = useRef<HTMLDivElement | null>(null);
 
@@ -331,7 +331,7 @@ export default function Home({ initial }: { initial: SiteData }) {
           name, phone, address: extra.fulfil === "pickup" ? "Pickup selected. Pickup address will be shared by the bakery on confirmation." : [address, landmark.trim() ? `Landmark: ${landmark.trim()}` : "", extra.locLink.trim() ? `Google Maps location: ${extra.locLink.trim()}` : ""].filter(Boolean).join("\n"), type: form.type,
           neededDate: form.type === "adv" ? form.date : null,
           notes: form.notes + giftNotes() + [extra.cashNote.trim() && form.type === "cod" ? `\nCash change note: ${extra.cashNote.trim()}` : "", extra.rider.trim() ? `\nDelivery instructions: ${extra.rider.trim()}` : "", extra.callBefore && extra.fulfil === "delivery" ? "\nCustomer requests a call before delivery." : "", `\nFulfilment: ${extra.fulfil === "pickup" ? "Pickup" : "Delivery"}`].join(""),
-          items: cartIds.map((id) => ({ productId: id, qty: cart[id] })),
+          email: form.email.trim(), items: cartIds.map((id) => ({ productId: id, qty: cart[id] })),
         }),
       });
       const out = await res.json().catch(() => ({}));
@@ -346,7 +346,7 @@ export default function Home({ initial }: { initial: SiteData }) {
       try { const h = loadLS<unknown[]>("mukuberry_order_history", []); localStorage.setItem("mukuberry_order_history", JSON.stringify([order, ...h].slice(0, 20))); } catch { /* ignore */ }
       setDone(out.orderId);
       setCart({});
-      setForm({ name: "", phone: "", address: "", type: "cod", date: "", notes: "" });
+      setForm({ name: "", phone: "", email: "", address: "", type: "cod", date: "", notes: "" });
       setLandmark(""); setPolicyOk(false);
       try { localStorage.removeItem("mukuberry_checkout_details"); } catch { /* ignore */ }
     } catch {
@@ -851,7 +851,7 @@ export default function Home({ initial }: { initial: SiteData }) {
                   <a className="b o" href="/fav">Favourites ({favCount})</a>
                   <a className="b o" href="/designer">Saved cake design</a>
                   <a className="b o" href="/track">Track order</a>
-                  <button className="b o" onClick={() => { ["mukuberry_checkout_details", "mukuberry_order_history", "mukuberry_cake_design", "mukuberry_gift_options", "mukuberry_saved_items"].forEach((k) => { try { localStorage.removeItem(k); } catch { /* ignore */ } }); setForm({ name: "", phone: "", address: "", type: "cod", date: "", notes: "" }); setLandmark(""); setSavedItems([]); showToast("Saved data cleared from this device"); }}>Delete my saved data</button>
+                  <button className="b o" onClick={() => { ["mukuberry_checkout_details", "mukuberry_order_history", "mukuberry_cake_design", "mukuberry_gift_options", "mukuberry_saved_items"].forEach((k) => { try { localStorage.removeItem(k); } catch { /* ignore */ } }); setForm({ name: "", phone: "", email: "", address: "", type: "cod", date: "", notes: "" }); setLandmark(""); setSavedItems([]); showToast("Saved data cleared from this device"); }}>Delete my saved data</button>
                 </div>
               </div>
               <h2>Order history (this device)</h2>
@@ -1193,8 +1193,8 @@ function CartView(props: {
   byId: Map<string, Product>;
   cartTotal: number;
   hasCake: boolean;
-  form: { name: string; phone: string; address: string; type: string; date: string; notes: string };
-  setForm: (f: { name: string; phone: string; address: string; type: string; date: string; notes: string }) => void;
+  form: { name: string; phone: string; email: string; address: string; type: string; date: string; notes: string };
+  setForm: (f: { name: string; phone: string; email: string; address: string; type: string; date: string; notes: string }) => void;
   leadDays: number;
   placing: boolean;
   onPlace: () => void;
@@ -1295,6 +1295,8 @@ function CartView(props: {
           <label>Phone</label>
           <input type="tel" inputMode="tel" placeholder="03001234567" value={form.phone} onChange={(e) => set("phone", e.target.value)} />
           {formErr.phone ? <p className="ferr">{formErr.phone}</p> : null}
+          <label>Email (optional, for order confirmation)</label>
+          <input type="email" inputMode="email" placeholder="you@example.com" value={form.email} onChange={(e) => set("email", e.target.value)} />
           <label>Address</label>
           <textarea rows={2} value={form.address} onChange={(e) => set("address", e.target.value)} />
           {formErr.address ? <p className="ferr">{formErr.address}</p> : null}
@@ -1334,7 +1336,7 @@ function CartView(props: {
           <label className="giftcheck"><input type="checkbox" checked={policyOk} onChange={(e) => setPolicyOk(e.target.checked)} /> I agree to be contacted to confirm my order</label>
           {formErr.policy ? <p className="ferr">{formErr.policy}</p> : null}
           <div className="pdacts"><a href="/shop">Back to shop</a>
-            <button className="chip" onClick={() => { setForm({ name: "", phone: "", address: "", type: form.type, date: "", notes: "" }); setLandmark(""); try { localStorage.removeItem("mukuberry_checkout_details"); } catch { /* ignore */ } }}>Clear saved details</button>
+            <button className="chip" onClick={() => { setForm({ name: "", phone: "", email: "", address: "", type: form.type, date: "", notes: "" }); setLandmark(""); try { localStorage.removeItem("mukuberry_checkout_details"); } catch { /* ignore */ } }}>Clear saved details</button>
           </div>
           {orderError ? <div className="osum" role="alert"><b>We couldn&apos;t complete your order</b><p>{orderError}</p><button className="b o" disabled={placing} onClick={onPlace}>Try again</button></div> : null}
           <button className="b" onClick={onPlace} disabled={placing}>{placing ? <><span className="spin" /> Placing your order...</> : "Place order"}</button>

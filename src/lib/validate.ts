@@ -88,6 +88,7 @@ export const orderSchema = z.object({
     .optional()
     .nullable(),
   notes: z.string().trim().max(500).optional().default(""),
+  email: z.string().trim().email().max(120).optional().or(z.literal("")),
   items: z
     .array(
       z.object({
