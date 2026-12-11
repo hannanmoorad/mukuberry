@@ -114,6 +114,7 @@ export default function Home() {
   const [data, setData] = useState<SiteData | null>(null);
   const [loadError, setLoadError] = useState("");
   const [page, setPage] = useState("home");
+  const go = (p: string) => { const path = p === "home" ? "/" : "/" + p; window.history.pushState(null, "", path); setPage(p); window.scrollTo({ top: 0 }); };
   const [cat, setCat] = useState("all");
   const [cart, setCart] = useState<Record<string, number>>({});
   const [fav, setFav] = useState<Record<string, number>>({});
@@ -185,16 +186,19 @@ export default function Home() {
     setCart(loadLS("mukuberry_cart", {}));
     setFav(loadLS("mukuberry_fav", {}));
     setRecent(loadLS<string[]>("mukuberry_recent_searches", []).slice(0, 5));
-    const onHash = () => setPage(window.location.hash.slice(1) || "home");
-    onHash();
-    window.addEventListener("hashchange", onHash);
+    const fromPath = () => { const h = window.location.hash.slice(1); if (h) { window.history.replaceState(null, "", h === "home" ? "/" : "/" + h); return h; } const path = window.location.pathname.slice(1); return path || "home"; };
+    setPage(fromPath());
+    const onPop = () => setPage(fromPath());
+    window.addEventListener("popstate", onPop);
+    const onClick = (e: MouseEvent) => { const a = (e.target as HTMLElement).closest("a"); if (!a) return; const href = a.getAttribute("href") ?? ""; if (/^\/(shop|cart|fav|designer|track|account|help|policies|links|events|product\/[^/]+)?$/.test(href)) { e.preventDefault(); go(href.slice(1) || "home"); } };
+    document.addEventListener("click", onClick);
     const cached = loadLS<SiteData | null>("mukuberry_site_cache", null);
     if (cached && cached.products) setData(cached);
     fetch("/api/public/site")
       .then((r) => r.json())
       .then((d: SiteData) => { setData(d); try { localStorage.setItem("mukuberry_site_cache", JSON.stringify(d)); } catch { /* ignore */ } })
       .catch(() => { if (!cached) setLoadError("Could not load the shop. Please refresh."); });
-    return () => window.removeEventListener("hashchange", onHash);
+    return () => { window.removeEventListener("popstate", onPop); document.removeEventListener("click", onClick); };
   }, []);
 
   // 1000-ideas #17 Back to top — show only after scrolling down.
@@ -358,7 +362,7 @@ export default function Home() {
   }
 
   const shareProduct = async (p: Product) => {
-    const url = `${window.location.origin}${window.location.pathname}#shop`;
+    const url = `${window.location.origin}/shop`;
     try {
       if (navigator.share) await navigator.share({ title: p.name, text: p.description || p.name, url });
       else { await navigator.clipboard.writeText(url); showToast("Link copied"); }
@@ -372,10 +376,10 @@ export default function Home() {
       </button>
       {p.category === "cake" ? <span className="mto">Made to order</span> : null}
       <div className="pi" role="button" tabIndex={0} aria-label={`View ${p.name}`}
-        onClick={() => { window.location.hash = `product/${p.id}`; }} onKeyDown={(e) => { if (e.key === "Enter") window.location.hash = `product/${p.id}`; }}>
+        onClick={() => { go(`product/${p.id}`); }} onKeyDown={(e) => { if (e.key === "Enter") go(`product/${p.id}`); }}>
         {p.image ? <img src={p.image} alt={p.name} loading="lazy" /> : <Icon n={p.category} />}
       </div>
-      <b className="pcname" onClick={() => { window.location.hash = `product/${p.id}`; }}>{esc(p.name)}</b>
+      <b className="pcname" onClick={() => { go(`product/${p.id}`); }}>{esc(p.name)}</b>
       <small className="pcdesc">{esc(p.description)}</small>
       <div className="pcmeta"><span>Min {p.minQty}</span><span>{esc(p.unit)}</span></div>
       {p.category === "cake" ? <small className="prep"><Icon n="clock" /> Order {leadDays} days ahead</small> : null}
@@ -418,9 +422,9 @@ export default function Home() {
         <header>
           <div className="logo"><img src="/logo.png" alt="Mukuberry logo" /><span>Mukuberry</span></div>
           <nav id="nv">
-            <a href="#home" className="on">Home</a>
-            <a href="#shop">Shop</a>
-            <a href="#cart"><Icon n="cart" /> Cart</a>
+            <a href="/home" className="on">Home</a>
+            <a href="/shop">Shop</a>
+            <a href="/cart"><Icon n="cart" /> Cart</a>
           </nav>
         </header>
         <main id="app" aria-busy="true">
@@ -465,19 +469,19 @@ export default function Home() {
   return (
     <>
       {/* 1000-ideas #38 Skip to content (focus only — hash is routing) */}
-      <a href="#home" className="skip" onClick={(e) => { e.preventDefault(); document.getElementById("app")?.focus(); }}>Skip to content</a>
+      <a href="/home" className="skip" onClick={(e) => { e.preventDefault(); document.getElementById("app")?.focus(); }}>Skip to content</a>
       <header>
-        <div className="logo" onClick={() => { window.location.hash = "home"; }}>
+        <div className="logo" onClick={() => { go("home"); }}>
           <img src="/logo.png" alt="Mukuberry logo" />
           <span id="bn">{esc(s.brand ?? "Mukuberry")}</span>
         </div>
         <nav id="nv">
-          <a href="#home" className={page === "home" ? "on" : ""}>Home</a>
-          <a href="#shop" className={page === "shop" ? "on" : ""}>Shop</a>
-          <a href="#fav" className={page === "fav" ? "on" : ""}>
+          <a href="/home" className={page === "home" ? "on" : ""}>Home</a>
+          <a href="/shop" className={page === "shop" ? "on" : ""}>Shop</a>
+          <a href="/fav" className={page === "fav" ? "on" : ""}>
             <Icon n="heart" /> Favourites{favCount ? ` (${favCount})` : ""}
           </a>
-          <a href="#cart" className={page === "cart" ? "on" : ""}>
+          <a href="/cart" className={page === "cart" ? "on" : ""}>
             <Icon n="cart" /> Cart{cartCount ? ` (${cartCount})` : ""}
           </a>
         </nav>
@@ -489,8 +493,8 @@ export default function Home() {
         {page === "shop" ? (
           <>
             <div className="crumbs">
-              <button className="backbtn" onClick={() => { window.location.hash = "home"; }}><Icon n="chevLeft" /> Back</button>
-              <span><a href="#home">Home</a> <Icon n="chev" /> <b>Shop</b></span>
+              <button className="backbtn" onClick={() => { go("home"); }}><Icon n="chevLeft" /> Back</button>
+              <span><a href="/home">Home</a> <Icon n="chev" /> <b>Shop</b></span>
             </div>
             <h2><Icon n="bag" /> Our Shop</h2>
             <div className="searchbox">
@@ -562,14 +566,14 @@ export default function Home() {
         ) : page === "cart" ? (
           <>
             <div className="crumbs">
-              <button className="backbtn" onClick={() => { window.location.hash = "shop"; }}><Icon n="chevLeft" /> Back</button>
-              <span><a href="#home">Home</a> <Icon n="chev" /> <a href="#shop">Shop</a> <Icon n="chev" /> <b>Cart</b></span>
+              <button className="backbtn" onClick={() => { go("shop"); }}><Icon n="chevLeft" /> Back</button>
+              <span><a href="/home">Home</a> <Icon n="chev" /> <a href="/shop">Shop</a> <Icon n="chev" /> <b>Cart</b></span>
             </div>
           <CartView
             done={done} lastOrder={lastOrder} waLink={lastOrder ? waOrderLink(lastOrder) : ""}
             cartIds={cartIds} cart={cart} byId={byId} cartTotal={cartTotal} hasCake={hasCake}
             form={form} setForm={setForm} leadDays={leadDays} placing={placing}
-            onPlace={placeOrder} onChg={chg} onKeepShopping={() => { setDone(null); window.location.hash = "shop"; }}
+            onPlace={placeOrder} onChg={chg} onKeepShopping={() => { setDone(null); go("shop"); }}
             landmark={landmark} setLandmark={setLandmark} policyOk={policyOk} setPolicyOk={setPolicyOk} formErr={formErr}
             extra={extra} setExtra={setExtra} orderError={orderError}
           />
@@ -581,7 +585,7 @@ export default function Home() {
           {hasCake && cartIds.length ? <div className="box cakewarn"><b>Advance Booking required</b> — cakes need ordering at least {leadDays} days ahead.</div> : null}
           {cartIds.length ? (
             <div className="pdacts">
-              <a className="b o" href="#shop">Add more treats</a>
+              <a className="b o" href="/shop">Add more treats</a>
               <button className="b o" onClick={async () => {
                 const text = ["Mukuberry order", ...cartIds.map((id) => `${byId.get(id)!.name} x ${cart[id]} — Rs. ${byId.get(id)!.price * cart[id]}`), `Total: Rs. ${cartTotal}`].join("\n");
                 try { if (navigator.share) await navigator.share({ title: "Mukuberry cart", text }); else { await navigator.clipboard.writeText(text); showToast("Cart summary copied"); } } catch { /* cancelled */ }
@@ -637,8 +641,8 @@ export default function Home() {
         ) : page === "fav" ? (
           <>
             <div className="crumbs">
-              <button className="backbtn" onClick={() => { window.location.hash = "home"; }}><Icon n="chevLeft" /> Back</button>
-              <span><a href="#home">Home</a> <Icon n="chev" /> <b>Favourites</b></span>
+              <button className="backbtn" onClick={() => { go("home"); }}><Icon n="chevLeft" /> Back</button>
+              <span><a href="/home">Home</a> <Icon n="chev" /> <b>Favourites</b></span>
             </div>
             <h2><Icon n="heart" /> Your Favourites</h2>
             {live.filter((p) => fav[p.id]).length ? (
@@ -647,7 +651,7 @@ export default function Home() {
               <div className="box">
                 <h3>No favourites yet</h3>
                 <p>Tap the heart on any treat and it will wait for you here.</p>
-                <a className="b" href="#shop"><Icon n="bag" /> Browse the shop</a>
+                <a className="b" href="/shop"><Icon n="bag" /> Browse the shop</a>
               </div>
             )}
           </>
@@ -658,10 +662,10 @@ export default function Home() {
               <img src="/logo.png" alt="Mukuberry logo" style={{ width: 84, height: 84, objectFit: "contain" }} />
               <h2>{esc(s.brand ?? "Mukuberry")}</h2><p>{esc(s.tagline ?? "")}</p>
               <div style={{ display: "grid", gap: 10, marginTop: 16 }}>
-                <a className="b" href="#shop">Shop treats</a>
-                <a className="b o" href="#designer">Design your cake</a>
-                <a className="b o" href="#events">Events &amp; bulk orders</a>
-                <a className="b o" href="#track">Track your order</a>
+                <a className="b" href="/shop">Shop treats</a>
+                <a className="b o" href="/designer">Design your cake</a>
+                <a className="b o" href="/events">Events &amp; bulk orders</a>
+                <a className="b o" href="/track">Track your order</a>
                 {wa ? <a className="b o" href={wa} target="_blank" rel="noopener">WhatsApp us</a> : null}
                 {socials.map((k) => <a key={k} className="b o" href={s[k]} target="_blank" rel="noopener">{k[0].toUpperCase() + k.slice(1)}</a>)}
               </div>
@@ -670,7 +674,7 @@ export default function Home() {
           const summary = `Mukuberry events enquiry\nName: ${event.name}\nPhone: ${event.phone}\nEvent: ${event.type}${event.date ? `\nDate: ${event.date}` : ""}${event.guests ? `\nGuests: ${event.guests}` : ""}${event.budget ? `\nBudget: Rs. ${event.budget}` : ""}${event.notes ? `\nNotes: ${event.notes}` : ""}\nPlease confirm availability and quotation.`;
           return (
             <>
-              <div className="crumbs"><button className="backbtn" onClick={() => { window.location.hash = "home"; }}><Icon n="chevLeft" /> Back</button><span><a href="#home">Home</a> <Icon n="chev" /> <b>Events &amp; bulk</b></span></div>
+              <div className="crumbs"><button className="backbtn" onClick={() => { go("home"); }}><Icon n="chevLeft" /> Back</button><span><a href="/home">Home</a> <Icon n="chev" /> <b>Events &amp; bulk</b></span></div>
               <h2>Events &amp; bulk orders</h2>
               <p className="cdnote">Weddings, birthdays, school and office orders. Send an enquiry and the bakery will confirm availability and quotation on WhatsApp — no price is promised here.</p>
               <div className="box">
@@ -706,7 +710,7 @@ export default function Home() {
           ];
           return (
             <>
-              <div className="crumbs"><button className="backbtn" onClick={() => { window.location.hash = "home"; }}><Icon n="chevLeft" /> Back</button><span><a href="#home">Home</a> <Icon n="chev" /> <b>Policies</b></span></div>
+              <div className="crumbs"><button className="backbtn" onClick={() => { go("home"); }}><Icon n="chevLeft" /> Back</button><span><a href="/home">Home</a> <Icon n="chev" /> <b>Policies</b></span></div>
               <h2>Policies</h2>
               <p className="cdnote">Plain and simple. Last updated: December 2026.</p>
               {items.map(([t, b]) => <div className="box" key={t}><h3>{t}</h3><p>{b}</p></div>)}
@@ -732,13 +736,13 @@ export default function Home() {
           const randomP = live.find((p) => p.id === help.random);
           return (
             <>
-              <div className="crumbs"><button className="backbtn" onClick={() => { window.location.hash = "home"; }}><Icon n="chevLeft" /> Back</button><span><a href="#home">Home</a> <Icon n="chev" /> <b>Help &amp; guides</b></span></div>
+              <div className="crumbs"><button className="backbtn" onClick={() => { go("home"); }}><Icon n="chevLeft" /> Back</button><span><a href="/home">Home</a> <Icon n="chev" /> <b>Help &amp; guides</b></span></div>
               <h2>Help &amp; guides</h2>
               <div className="box"><h3>{esc(s.brand ?? "Mukuberry")}</h3><p>{esc(s.tagline ?? "")}</p><p>Brownies · Cakes · Cookies — made to order.</p>
                 <div className="pdacts">
                   {wa ? <a className="b" href={wa} target="_blank" rel="noopener"><SocIcon n="whatsapp" /> WhatsApp us</a> : null}
                   {s.phone ? <a className="b o" href={`tel:${String(s.phone).replace(/[^\d+]/g, "")}`}><Icon n="phone" /> {esc(s.phone)}</a> : null}
-                  <a className="b o" href="#track">Track order</a><a className="b o" href="#designer">Cake designer</a><a className="b o" href="#shop">Shop</a>
+                  <a className="b o" href="/track">Track order</a><a className="b o" href="/designer">Cake designer</a><a className="b o" href="/shop">Shop</a>
                   <button className="b o" onClick={() => { const w = window.open("", "_blank"); if (!w) return; const rows = live.map((p) => `<tr><td>${esc(p.name)}</td><td>Rs. ${p.price}</td><td>Min ${p.minQty} ${esc(p.unit)}</td></tr>`).join(""); w.document.write(`<html><head><title>Mukuberry Menu</title><style>body{font-family:Arial;padding:36px;color:#3b2f4a}table{width:100%;border-collapse:collapse}td,th{padding:12px;border-bottom:1px solid #ddd;text-align:left}</style></head><body><h1>Mukuberry Menu</h1><table><tr><th>Product</th><th>Price</th><th>Minimum</th></tr>${rows}</table><script>window.onload=()=>window.print()<\/script></body></html>`); w.document.close(); }}>Print menu</button>
                 </div>
               </div>
@@ -801,7 +805,7 @@ export default function Home() {
           const wa = waLink(s.whatsapp ?? "");
           return page === "track" ? (
             <>
-              <div className="crumbs"><button className="backbtn" onClick={() => { window.location.hash = "home"; }}><Icon n="chevLeft" /> Back</button><span><a href="#home">Home</a> <Icon n="chev" /> <b>Track order</b></span></div>
+              <div className="crumbs"><button className="backbtn" onClick={() => { go("home"); }}><Icon n="chevLeft" /> Back</button><span><a href="/home">Home</a> <Icon n="chev" /> <b>Track order</b></span></div>
               <h2>Track your order</h2>
               <div className="box">
                 <label>Order ID</label>
@@ -830,7 +834,7 @@ export default function Home() {
                   <div className="cdrow"><span>Total</span><b>Rs. {trackOut.total}</b></div>
                   {trackOut.neededDate ? <div className="cdrow"><span>Needed on</span><b>{trackOut.neededDate}</b></div> : null}
                   <div className="pdacts">
-                    <button className="b o" onClick={() => { const c: Record<string, number> = {}; trackOut.items.forEach((i) => { if (byId.has(i.productId)) c[i.productId] = i.qty; }); if (Object.keys(c).length) { setCart(c); window.location.hash = "cart"; } else showToast("Those items are not available now"); }}>Reorder</button>
+                    <button className="b o" onClick={() => { const c: Record<string, number> = {}; trackOut.items.forEach((i) => { if (byId.has(i.productId)) c[i.productId] = i.qty; }); if (Object.keys(c).length) { setCart(c); go("cart"); } else showToast("Those items are not available now"); }}>Reorder</button>
                     {wa ? <a className="b o" href={`${wa}${wa.includes("?") ? "&" : "?"}text=${encodeURIComponent(`Hello Mukuberry, about my order #${trackOut.id}`)}`} target="_blank" rel="noopener">Change / cancel request on WhatsApp</a> : null}
                   </div>
                   <small className="cdnote">Status updates when the bakery confirms and delivers. We also confirm on call/WhatsApp.</small>
@@ -839,7 +843,7 @@ export default function Home() {
             </>
           ) : (
             <>
-              <div className="crumbs"><button className="backbtn" onClick={() => { window.location.hash = "home"; }}><Icon n="chevLeft" /> Back</button><span><a href="#home">Home</a> <Icon n="chev" /> <b>My account</b></span></div>
+              <div className="crumbs"><button className="backbtn" onClick={() => { go("home"); }}><Icon n="chevLeft" /> Back</button><span><a href="/home">Home</a> <Icon n="chev" /> <b>My account</b></span></div>
               <h2>My account</h2>
               <p className="cdnote">No sign-up needed — your details, favourites, saved design and order history stay on this device only.</p>
               <div className="box">
@@ -848,9 +852,9 @@ export default function Home() {
                 <div className="cdrow"><span>Phone</span><b>{esc(form.phone || "Not saved")}</b></div>
                 <div className="cdrow"><span>Address</span><b>{esc(form.address || "Not saved")}</b></div>
                 <div className="pdacts">
-                  <a className="b o" href="#fav">Favourites ({favCount})</a>
-                  <a className="b o" href="#designer">Saved cake design</a>
-                  <a className="b o" href="#track">Track order</a>
+                  <a className="b o" href="/fav">Favourites ({favCount})</a>
+                  <a className="b o" href="/designer">Saved cake design</a>
+                  <a className="b o" href="/track">Track order</a>
                   <button className="b o" onClick={() => { ["mukuberry_checkout_details", "mukuberry_order_history", "mukuberry_cake_design", "mukuberry_gift_options", "mukuberry_saved_items"].forEach((k) => { try { localStorage.removeItem(k); } catch { /* ignore */ } }); setForm({ name: "", phone: "", address: "", type: "cod", date: "", notes: "" }); setLandmark(""); setSavedItems([]); showToast("Saved data cleared from this device"); }}>Delete my saved data</button>
                 </div>
               </div>
@@ -860,11 +864,11 @@ export default function Home() {
                   <div className="cdrow"><span>Order #{o.id}</span><b>Rs. {o.total}</b></div>
                   {o.items.map((i, ix) => <div className="cdrow" key={ix}><span>{esc(i.n)} × {i.q}</span><b>Rs. {i.p * i.q}</b></div>)}
                   <div className="pdacts">
-                    <button className="b o" onClick={() => { setTrack({ id: o.id, phone: o.p }); window.location.hash = "track"; }}>Track</button>
+                    <button className="b o" onClick={() => { setTrack({ id: o.id, phone: o.p }); go("track"); }}>Track</button>
                     <button className="b o" onClick={() => window.print()}>Receipt</button>
                   </div>
                 </div>
-              )) : <div className="box">No orders on this device yet. <a href="#shop">Go shopping</a></div>}
+              )) : <div className="box">No orders on this device yet. <a href="/shop">Go shopping</a></div>}
             </>
           );
         })() : page === "designer" ? (() => {
@@ -882,8 +886,8 @@ export default function Home() {
           return (
             <>
               <div className="crumbs">
-                <button className="backbtn" onClick={() => { window.location.hash = "home"; }}><Icon n="chevLeft" /> Back</button>
-                <span><a href="#home">Home</a> <Icon n="chev" /> <b>Cake Designer</b></span>
+                <button className="backbtn" onClick={() => { go("home"); }}><Icon n="chevLeft" /> Back</button>
+                <span><a href="/home">Home</a> <Icon n="chev" /> <b>Cake Designer</b></span>
               </div>
               <h2><Icon n="cake" /> Design your cake</h2>
               <p className="cdnote">Pick your dream cake below. This sends an enquiry — your cake is confirmed only after the bakery replies and confirms price and date. Reference photo? Send it on WhatsApp with your enquiry.</p>
@@ -952,7 +956,7 @@ export default function Home() {
             <div className="box notfound">
               <h2>Product not found</h2>
               <p>This treat may no longer be available.</p>
-              <a className="b" href="#shop">Back to Shop</a>
+              <a className="b" href="/shop">Back to Shop</a>
             </div>
           );
           const qty = Math.max(p.minQty, pdQty || p.minQty);
@@ -961,8 +965,8 @@ export default function Home() {
           return (
             <>
               <div className="crumbs">
-                <button className="backbtn" onClick={() => { window.location.hash = "shop"; }}><Icon n="chevLeft" /> Back</button>
-                <span><a href="#home">Home</a> <Icon n="chev" /> <a href="#shop">Shop</a> <Icon n="chev" /> <b>{esc(p.name)}</b></span>
+                <button className="backbtn" onClick={() => { go("shop"); }}><Icon n="chevLeft" /> Back</button>
+                <span><a href="/home">Home</a> <Icon n="chev" /> <a href="/shop">Shop</a> <Icon n="chev" /> <b>{esc(p.name)}</b></span>
               </div>
               <div className="pd">
                 <div className="pi pdimg">{p.image ? <img src={p.image} alt={p.name} loading="lazy" /> : <Icon n={p.category} />}{p.category === "cake" ? <span className="mto">Made to order</span> : null}</div>
@@ -1017,7 +1021,7 @@ export default function Home() {
             <div className="nf-num">404</div>
             <h2>This page is missing</h2>
             <p>Looks like this sweet little corner does not exist. Let us get you back home.</p>
-            <a className="b" href="#home"><Icon n="home" /> Back to Home</a>
+            <a className="b" href="/home"><Icon n="home" /> Back to Home</a>
           </div>
         ) : (
           <>
@@ -1041,8 +1045,8 @@ export default function Home() {
                 <div>
                   <h1>{esc(s.heroTitle ?? "")}</h1>
                   <p>{esc(s.heroText ?? "")}</p>
-                  <a className="b" href="#shop"><Icon n="bag" /> Shop now</a>{" "}
-                  <a className="b o" href="#cart">Book in advance</a>
+                  <a className="b" href="/shop"><Icon n="bag" /> Shop now</a>{" "}
+                  <a className="b o" href="/cart">Book in advance</a>
                 </div>
                 <img src="/logo.png" alt="Mukuberry logo" />
               </div>
@@ -1050,7 +1054,7 @@ export default function Home() {
             <h2>Shop by category</h2>
             <div className="tiles">
               {Object.keys(CATN).map((c) => (
-                <div key={c} className="tile" onClick={() => { setCat(c); window.location.hash = "shop"; }}>
+                <div key={c} className="tile" onClick={() => { setCat(c); go("shop"); }}>
                   <i><Icon n={c} /></i>{CATN[c]}
                 </div>
               ))}
@@ -1077,8 +1081,8 @@ export default function Home() {
                   <div>
                     <h3>Planning a special cake?</h3>
                     <p>{esc(cake.name)} — Rs. {cake.price}, made to order. Tell us your message, flavour wishes or allergies in Notes at checkout.</p>
-                    <a className="b" href="#shop" onClick={() => setCat("cake")}>See cakes</a>{" "}
-                    <a className="b o" href="#designer">Design your cake</a>
+                    <a className="b" href="/shop" onClick={() => setCat("cake")}>See cakes</a>{" "}
+                    <a className="b o" href="/designer">Design your cake</a>
                   </div>
                 </div>
               );
@@ -1132,13 +1136,13 @@ export default function Home() {
           ))}
         </div>
         <div>
-          <a href="#track">Track order</a>
-          <a href="#account">My account</a>
-          <a href="#help">Help &amp; guides</a>
-          <a href="#policies">Policies</a>
-          <a href="#events">Events &amp; bulk</a>
-          <a href="#links">All links</a>
-          <a href="#designer">Cake designer</a>
+          <a href="/track">Track order</a>
+          <a href="/account">My account</a>
+          <a href="/help">Help &amp; guides</a>
+          <a href="/policies">Policies</a>
+          <a href="/events">Events &amp; bulk</a>
+          <a href="/links">All links</a>
+          <a href="/designer">Cake designer</a>
           {footerLinks.map((l, i) => (
             <a key={i} href={l.b} target={/^https?:/.test(l.b) ? "_blank" : undefined} rel="noopener">{esc(l.a)}</a>
           ))}
@@ -1160,10 +1164,10 @@ export default function Home() {
       </footer>
       {/* 1000-ideas #21 Bottom menu on mobile */}
       <nav className="botnav" aria-label="Mobile navigation">
-        <a href="#home" className={page === "home" ? "on" : ""}><Icon n="home" /><span>Home</span></a>
-        <a href="#shop" className={page === "shop" ? "on" : ""}><Icon n="bag" /><span>Shop</span></a>
-        <a href="#fav" className={page === "fav" ? "on" : ""}><Icon n="heart" /><span>Favourites{favCount ? ` (${favCount})` : ""}</span></a>
-        <a href="#cart" className={page === "cart" ? "on" : ""}><Icon n="cart" /><span>Cart{cartCount ? ` (${cartCount})` : ""}</span></a>
+        <a href="/home" className={page === "home" ? "on" : ""}><Icon n="home" /><span>Home</span></a>
+        <a href="/shop" className={page === "shop" ? "on" : ""}><Icon n="bag" /><span>Shop</span></a>
+        <a href="/fav" className={page === "fav" ? "on" : ""}><Icon n="heart" /><span>Favourites{favCount ? ` (${favCount})` : ""}</span></a>
+        <a href="/cart" className={page === "cart" ? "on" : ""}><Icon n="cart" /><span>Cart{cartCount ? ` (${cartCount})` : ""}</span></a>
       </nav>
 
       {quick ? (
@@ -1226,7 +1230,7 @@ export default function Home() {
                 {hw < hows.length - 1 ? (
                   <button className="b" onClick={() => setHw(hw + 1)}>Next</button>
                 ) : (
-                  <a className="b" href="#shop" onClick={() => setHw(null)}>Shop now</a>
+                  <a className="b" href="/shop" onClick={() => setHw(null)}>Shop now</a>
                 )}
               </div>
             </div>
@@ -1277,7 +1281,7 @@ function CartView(props: {
         </div>
         <p>
           {lastOrder && waLink ? <a className="b" target="_blank" rel="noopener" href={waLink}>Send order on WhatsApp</a> : null}{" "}
-          <a className="b o" href="#shop" onClick={onKeepShopping}>Keep shopping</a>
+          <a className="b o" href="/shop" onClick={onKeepShopping}>Keep shopping</a>
         </p>
         <small>Your order ID helps us identify your order on WhatsApp.</small>
         {lastOrder?.t === "adv" ? <div className="osum" style={{ textAlign: "left", marginTop: 12 }}><b>Advance payment reminder</b><p>Please complete advance payment after bakery confirmation so your date stays booked. The bakery will confirm amount and details on WhatsApp.</p></div> : null}
@@ -1307,8 +1311,8 @@ function CartView(props: {
         <div className="box" style={{ textAlign: "center" }}>
           <h3>Your cart is feeling lonely</h3>
           <p>Discover something delicious and make your day sweeter.</p>
-          <a className="b" href="#shop">Explore the bakery</a>{" "}
-          <a className="b o" href="#fav">View favourites</a>
+          <a className="b" href="/shop">Explore the bakery</a>{" "}
+          <a className="b o" href="/fav">View favourites</a>
         </div>
       </>
     );
@@ -1387,7 +1391,7 @@ function CartView(props: {
           <textarea rows={2} value={form.notes} onChange={(e) => set("notes", e.target.value)} />
           <label className="giftcheck"><input type="checkbox" checked={policyOk} onChange={(e) => setPolicyOk(e.target.checked)} /> I agree to be contacted to confirm my order</label>
           {formErr.policy ? <p className="ferr">{formErr.policy}</p> : null}
-          <div className="pdacts"><a href="#shop">Back to shop</a>
+          <div className="pdacts"><a href="/shop">Back to shop</a>
             <button className="chip" onClick={() => { setForm({ name: "", phone: "", address: "", type: form.type, date: "", notes: "" }); setLandmark(""); try { localStorage.removeItem("mukuberry_checkout_details"); } catch { /* ignore */ } }}>Clear saved details</button>
           </div>
           {orderError ? <div className="osum" role="alert"><b>We couldn&apos;t complete your order</b><p>{orderError}</p><button className="b o" disabled={placing} onClick={onPlace}>Try again</button></div> : null}

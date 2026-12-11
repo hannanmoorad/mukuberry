@@ -568,3 +568,5 @@ body{padding-bottom:env(safe-area-inset-bottom)}
   .wf{bottom:calc(96px + env(safe-area-inset-bottom,0px))}
   .floatbar{bottom:calc(92px + env(safe-area-inset-bottom,0px))}
 }
+.powered{display:flex;justify-content:center;align-items:center;gap:5px;line-height:1.4}
+.powered a{margin:0;display:inline}
