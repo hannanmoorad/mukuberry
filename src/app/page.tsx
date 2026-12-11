@@ -135,6 +135,13 @@ export default function Home() {
   const [landmark, setLandmark] = useState("");
   const [policyOk, setPolicyOk] = useState(false);
   const [formErr, setFormErr] = useState<Record<string, string>>({});
+  const [extra, setExtra] = useState({ fulfil: "delivery", cashNote: "", rider: "", locLink: "", callBefore: false });
+  const [orderError, setOrderError] = useState("");
+  const [track, setTrack] = useState({ id: "", phone: "" });
+  const [trackOut, setTrackOut] = useState<null | { id: string; status: string; type: string; neededDate: string | null; total: number; createdAt: string; items: { name: string; price: number; qty: number; productId: string }[] }>(null);
+  const [trackErr, setTrackErr] = useState("");
+  const [tracking, setTracking] = useState(false);
+  const [help, setHelp] = useState({ faq: 0, name: "", msg: "", flavour: "", taste: "chocolate", occasion: "birthday", budget: "", people: "6", random: "" });
   const placingRef = useRef(false);
   useEffect(() => {
     setSavedItems(loadLS("mukuberry_saved_items", []));
@@ -302,7 +309,7 @@ export default function Home() {
     const errs: Record<string, string> = {};
     if (name.length < 2) errs.name = "Please enter your name.";
     if (!/^03\d{9}$/.test(phone)) errs.phone = "Enter a valid Pakistani mobile number, e.g. 03001234567.";
-    if (address.length < 8) errs.address = "Please enter a more complete address.";
+    if (extra.fulfil === "delivery" && address.length < 8) errs.address = "Please enter a more complete address.";
     if (!policyOk) errs.policy = "Please agree to be contacted to confirm your order.";
     setFormErr(errs);
     if (Object.keys(errs).length) return showToast("Please fix the highlighted fields");
@@ -316,27 +323,29 @@ export default function Home() {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          name, phone, address: landmark.trim() ? `${address}\nLandmark: ${landmark.trim()}` : address, type: form.type,
+          name, phone, address: extra.fulfil === "pickup" ? "Pickup selected. Pickup address will be shared by the bakery on confirmation." : [address, landmark.trim() ? `Landmark: ${landmark.trim()}` : "", extra.locLink.trim() ? `Google Maps location: ${extra.locLink.trim()}` : ""].filter(Boolean).join("\n"), type: form.type,
           neededDate: form.type === "adv" ? form.date : null,
-          notes: form.notes + giftNotes(),
+          notes: form.notes + giftNotes() + [extra.cashNote.trim() && form.type === "cod" ? `\nCash change note: ${extra.cashNote.trim()}` : "", extra.rider.trim() ? `\nDelivery instructions: ${extra.rider.trim()}` : "", extra.callBefore && extra.fulfil === "delivery" ? "\nCustomer requests a call before delivery." : "", `\nFulfilment: ${extra.fulfil === "pickup" ? "Pickup" : "Delivery"}`].join(""),
           items: cartIds.map((id) => ({ productId: id, qty: cart[id] })),
         }),
       });
       const out = await res.json().catch(() => ({}));
-      if (!res.ok) return showToast(out.error ?? "Order failed. Please try again.");
+      if (!res.ok) { setOrderError(out.error ?? "We couldn't place your order. Please try again."); return; }
+      setOrderError("");
       const order = {
         id: out.orderId, total: out.total,
         items: cartIds.map((id) => ({ n: byId.get(id)!.name, q: cart[id], p: byId.get(id)!.price })),
         n: name, p: phone, a: address, t: form.type, d: form.date, m: form.notes,
       };
       setLastOrder(order);
+      try { const h = loadLS<unknown[]>("mukuberry_order_history", []); localStorage.setItem("mukuberry_order_history", JSON.stringify([order, ...h].slice(0, 20))); } catch { /* ignore */ }
       setDone(out.orderId);
       setCart({});
       setForm({ name: "", phone: "", address: "", type: "cod", date: "", notes: "" });
       setLandmark(""); setPolicyOk(false);
       try { localStorage.removeItem("mukuberry_checkout_details"); } catch { /* ignore */ }
     } catch {
-      showToast("Network error. Please try again.");
+      setOrderError("Network error. Your details are still saved in this form — please try again.");
     } finally {
       placingRef.current = false;
       setPlacing(false);
@@ -362,7 +371,7 @@ export default function Home() {
       {p.category === "cake" ? <span className="mto">Made to order</span> : null}
       <div className="pi" role="button" tabIndex={0} aria-label={`Quick view ${p.name}`}
         onClick={() => setQuick(p)} onKeyDown={(e) => { if (e.key === "Enter") setQuick(p); }}>
-        {p.image ? <img src={p.image} alt="" /> : <Icon n={p.category} />}
+        {p.image ? <img src={p.image} alt={p.name} loading="lazy" /> : <Icon n={p.category} />}
       </div>
       <b className="pcname" onClick={() => { window.location.hash = `product/${p.id}`; }}>{esc(p.name)}</b>
       <small className="pcdesc">{esc(p.description)}</small>
@@ -398,7 +407,7 @@ export default function Home() {
     return (
       <>
         <header>
-          <div className="logo"><img src="/logo.png" alt="" /><span>Mukuberry</span></div>
+          <div className="logo"><img src="/logo.png" alt="Mukuberry logo" /><span>Mukuberry</span></div>
           <nav id="nv">
             <a href="#home" className="on">Home</a>
             <a href="#shop">Shop</a>
@@ -450,7 +459,7 @@ export default function Home() {
       <a href="#home" className="skip" onClick={(e) => { e.preventDefault(); document.getElementById("app")?.focus(); }}>Skip to content</a>
       <header>
         <div className="logo" onClick={() => { window.location.hash = "home"; }}>
-          <img src="/logo.png" alt="" />
+          <img src="/logo.png" alt="Mukuberry logo" />
           <span id="bn">{esc(s.brand ?? "Mukuberry")}</span>
         </div>
         <nav id="nv">
@@ -553,6 +562,7 @@ export default function Home() {
             form={form} setForm={setForm} leadDays={leadDays} placing={placing}
             onPlace={placeOrder} onChg={chg} onKeepShopping={() => { setDone(null); window.location.hash = "shop"; }}
             landmark={landmark} setLandmark={setLandmark} policyOk={policyOk} setPolicyOk={setPolicyOk} formErr={formErr}
+            extra={extra} setExtra={setExtra} orderError={orderError}
           />
           {undo ? (
             <div className="box row undobar"><span>Item removed.</span>
@@ -632,7 +642,181 @@ export default function Home() {
               </div>
             )}
           </>
-        ) : page === "designer" ? (() => {
+        ) : page === "policies" ? (() => {
+          const wa = waLink(s.whatsapp ?? "");
+          const items: [string, string][] = [
+            ["Privacy", "We use your name, phone and address only to confirm and deliver your order. Your saved details, favourites and order history on this website stay on your own device. We do not sell your information."],
+            ["Terms of order", "Placing an order on this website sends us a request. Your order is confirmed only after we contact you on call or WhatsApp and confirm items, price and date."],
+            ["Advance Booking", `Cakes need Advance Booking at least ${leadDays} days ahead. Advance amount and payment details are confirmed by the bakery on WhatsApp before your order is confirmed.`],
+            ["Cash on Delivery", "For COD orders, please pay in cash when your order arrives. You can tell us in the cart if you will pay with a large note."],
+            ["Changes and cancellation", "Need a change or cancellation? Message us on WhatsApp as early as possible with your order ID. Because treats are made to order, changes close to the date may not be possible — we will confirm honestly."],
+            ["Refunds", "If something is wrong with your order, contact us on WhatsApp with your order ID and a photo if possible. We will review and resolve it fairly."],
+            ["Damaged items", "If your order arrives damaged, please tell us the same day on WhatsApp with a photo so we can help."],
+            ["Allergy note", "Our kitchen handles ingredients like milk, egg, wheat, nuts and chocolate. If you have an allergy, please ask us on WhatsApp before ordering and write it in order notes."],
+            ["Photos may differ", "Product photos are for guidance. Handmade treats may look slightly different. Custom cake previews on this website are illustrative only."],
+            ["Custom cake designs", "Cake Designer sends an enquiry, not a confirmed order. Final design, price and date are confirmed by the bakery on WhatsApp."],
+            ["Delivery", "Delivery areas, charges and timing are confirmed by the bakery when we confirm your order. Please keep your phone nearby and answer our confirmation call."],
+            ["Your data on this device", "This website saves your cart, favourites, checkout details and order history in your browser (local storage) to make ordering easier. You can delete it anytime from My account."],
+            ["Messages", "By placing an order you agree that we may call or WhatsApp you to confirm and deliver that order."],
+            ["Complaints", "Use the feedback form on Help & guides or WhatsApp us with your order ID. We read every message."],
+          ];
+          return (
+            <>
+              <div className="crumbs"><button className="backbtn" onClick={() => { window.location.hash = "home"; }}><Icon n="chevLeft" /> Back</button><span><a href="#home">Home</a> <Icon n="chev" /> <b>Policies</b></span></div>
+              <h2>Policies</h2>
+              <p className="cdnote">Plain and simple. Last updated: December 2026.</p>
+              {items.map(([t, b]) => <div className="box" key={t}><h3>{t}</h3><p>{b}</p></div>)}
+              {wa ? <a className="b" href={wa} target="_blank" rel="noopener">Ask us on WhatsApp</a> : null}
+            </>
+          );
+        })() : page === "help" ? (() => {
+          const wa = waLink(s.whatsapp ?? "");
+          const waMsg = (t: string) => wa ? `${wa}${wa.includes("?") ? "&" : "?"}text=${encodeURIComponent(t)}` : "";
+          const faqs: [string, string][] = [
+            ["How can I place an order?", "Add treats to your cart and check out on this website. No account needed. We confirm every order on call or WhatsApp."],
+            ["Cash on Delivery or Advance Booking?", "Both are available. Cakes need Advance Booking. Advance amount and payment details are confirmed by the bakery on WhatsApp."],
+            ["How early should I order a cake?", `At least ${leadDays} days ahead. Pick your date at checkout.`],
+            ["Are there minimum quantities?", "Yes, each product shows its minimum (for example Min 6). Starting price on the card shows the minimum order total."],
+            ["Can I send a gift?", "Yes — gift options in the cart: ribbon colour, message card, hide price, receiver details and surprise delivery."],
+            ["How do I track my order?", "Use Track order with your order ID and the mobile number used on the order."],
+            ["Can I design a custom cake?", "Yes — use the Cake Designer and send your design on WhatsApp. Price and date are confirmed by the bakery."],
+          ];
+          const quizCat = help.taste === "chocolate" ? "brownie" : help.taste === "light" ? "cookie" : "cake";
+          const occCat: Record<string, string> = { birthday: "cake", gift: "cookie", teatime: "cookie", chocolate: "brownie" };
+          const budgetN = Number(help.budget);
+          const peopleN = Math.max(1, Math.min(500, Math.floor(Number(help.people) || 1)));
+          const randomP = live.find((p) => p.id === help.random);
+          return (
+            <>
+              <div className="crumbs"><button className="backbtn" onClick={() => { window.location.hash = "home"; }}><Icon n="chevLeft" /> Back</button><span><a href="#home">Home</a> <Icon n="chev" /> <b>Help &amp; guides</b></span></div>
+              <h2>Help &amp; guides</h2>
+              <div className="box"><h3>{esc(s.brand ?? "Mukuberry")}</h3><p>{esc(s.tagline ?? "")}</p><p>Brownies · Cakes · Cookies — made to order.</p>
+                <div className="pdacts">
+                  {wa ? <a className="b" href={wa} target="_blank" rel="noopener"><SocIcon n="whatsapp" /> WhatsApp us</a> : null}
+                  {s.phone ? <a className="b o" href={`tel:${String(s.phone).replace(/[^\d+]/g, "")}`}><Icon n="phone" /> {esc(s.phone)}</a> : null}
+                  <a className="b o" href="#track">Track order</a><a className="b o" href="#designer">Cake designer</a><a className="b o" href="#shop">Shop</a>
+                </div>
+              </div>
+              <h2>Frequently asked questions</h2>
+              {faqs.map(([q, a], i) => (
+                <div className="box" key={q}>
+                  <button className="faqbtn" onClick={() => setHelp({ ...help, faq: help.faq === i ? -1 : i })}>{q}<span>{help.faq === i ? "−" : "+"}</span></button>
+                  {help.faq === i ? <p>{a}</p> : null}
+                </div>
+              ))}
+              <div className="box"><h3>Cake care &amp; storage (general guide)</h3>
+                <p>Keep cakes flat and cool, carry from the base, keep covered. Brownies and cookies keep best in an airtight container in a cool, dry place. General advice only — follow any instructions given with your order.</p>
+                <h3>Serving guide (general)</h3>
+                <p>Small cake ~4–6 people, Medium ~8–12, Large ~15–20. Cookies: 1–2 per person is a good start. Actual portions depend on slice size.</p>
+              </div>
+              <div className="box"><h3>Find your perfect treat</h3>
+                <div className="cats">{[["chocolate", "Chocolate craving"], ["light", "Something light"], ["celebration", "Celebration"]].map(([v, l]) => <button key={v} className={`chip ${help.taste === v ? "on" : ""}`} onClick={() => setHelp({ ...help, taste: v })}>{l}</button>)}</div>
+                <div className="g">{live.filter((p) => p.category === quizCat).map(card)}</div>
+              </div>
+              <div className="box"><h3>Occasion helper</h3>
+                <div className="cats">{[["birthday", "Birthday"], ["gift", "Gift"], ["teatime", "Tea time"], ["chocolate", "Chocolate craving"]].map(([v, l]) => <button key={v} className={`chip ${help.occasion === v ? "on" : ""}`} onClick={() => setHelp({ ...help, occasion: v })}>{l}</button>)}</div>
+                <div className="g">{live.filter((p) => p.category === occCat[help.occasion]).map(card)}</div>
+              </div>
+              <div className="box"><h3>Budget helper</h3>
+                <input className="cdinput" type="number" min="1" value={help.budget} placeholder="Your budget in Rs." onChange={(e) => setHelp({ ...help, budget: e.target.value })} />
+                {help.budget && budgetN > 0 ? (live.filter((p) => p.price * p.minQty <= budgetN).length
+                  ? <div className="g">{live.filter((p) => p.price * p.minQty <= budgetN).map(card)}</div>
+                  : <p>No treats fit that budget at minimum quantity yet.</p>) : null}
+              </div>
+              <div className="box"><h3>Serving calculator (general estimate)</h3>
+                <input className="cdinput" type="number" min="1" max="500" value={help.people} onChange={(e) => setHelp({ ...help, people: e.target.value })} />
+                {live.map((p) => { const q = Math.max(p.minQty, Math.ceil(peopleN / 4)); return <div className="cdrow" key={p.id}><span>{esc(p.name)} (min {p.minQty})</span><b>{q} {esc(p.unit)} · Rs. {q * p.price}</b></div>; })}
+                <small className="cdnote">Estimate only: about one item per four people, rounded up to the minimum.</small>
+              </div>
+              <div className="box"><h3>Can&apos;t decide?</h3>
+                <button className="b" onClick={() => { if (live.length) setHelp({ ...help, random: live[Math.floor(Math.random() * live.length)].id }); }}>Pick my treat</button>
+                {randomP ? <div className="g" style={{ marginTop: 12 }}>{card(randomP)}</div> : null}
+              </div>
+              <div className="box"><h3>Suggest a flavour</h3>
+                <input className="cdinput" value={help.flavour} maxLength={150} placeholder="e.g. Strawberry white chocolate" onChange={(e) => setHelp({ ...help, flavour: e.target.value })} />
+                {wa && help.flavour.trim() ? <a className="b" style={{ marginTop: 10 }} href={waMsg(`Hello Mukuberry! I would like to suggest a flavour: ${help.flavour.trim()}`)} target="_blank" rel="noopener">Send suggestion</a> : null}
+              </div>
+              <div className="box"><h3>Feedback or complaint</h3>
+                <input className="cdinput" value={help.name} placeholder="Your name (optional)" onChange={(e) => setHelp({ ...help, name: e.target.value })} />
+                <textarea className="cdinput" rows={3} style={{ marginTop: 8 }} value={help.msg} placeholder="Tell us how we can help..." onChange={(e) => setHelp({ ...help, msg: e.target.value })} />
+                {wa && help.msg.trim() ? <a className="b" style={{ marginTop: 10 }} href={waMsg(`Mukuberry feedback\nName: ${help.name.trim() || "Not provided"}\nMessage: ${help.msg.trim()}`)} target="_blank" rel="noopener">Send on WhatsApp</a> : null}
+              </div>
+            </>
+          );
+        })() : page === "track" || page === "account" ? (() => {
+          const history = loadLS<{ id: string; total: number; items: { n: string; q: number; p: number }[]; n: string; p: string; t: string; d: string }[]>("mukuberry_order_history", []);
+          const steps = ["New", "Confirmed", "Delivered"];
+          const stepIx = trackOut ? (trackOut.status === "Cancelled" ? -1 : Math.max(0, steps.indexOf(trackOut.status))) : 0;
+          const wa = waLink(s.whatsapp ?? "");
+          return page === "track" ? (
+            <>
+              <div className="crumbs"><button className="backbtn" onClick={() => { window.location.hash = "home"; }}><Icon n="chevLeft" /> Back</button><span><a href="#home">Home</a> <Icon n="chev" /> <b>Track order</b></span></div>
+              <h2>Track your order</h2>
+              <div className="box">
+                <label>Order ID</label>
+                <input className="cdinput" inputMode="numeric" value={track.id} placeholder="e.g. 482913" onChange={(e) => setTrack({ ...track, id: e.target.value })} />
+                <label style={{ display: "block", marginTop: 10 }}>Mobile number used on the order</label>
+                <input className="cdinput" type="tel" value={track.phone} placeholder="03001234567" onChange={(e) => setTrack({ ...track, phone: e.target.value })} />
+                {trackErr ? <p className="ferr">{trackErr}</p> : null}
+                <button className="b" disabled={tracking} style={{ marginTop: 12 }} onClick={async () => {
+                  setTracking(true); setTrackErr(""); setTrackOut(null);
+                  try {
+                    const r = await fetch(`/api/orders/track?id=${encodeURIComponent(track.id)}&phone=${encodeURIComponent(track.phone)}`);
+                    const o = await r.json().catch(() => ({}));
+                    if (!r.ok) setTrackErr(o.error ?? "Could not find that order.");
+                    else setTrackOut(o);
+                  } catch { setTrackErr("Network error. Please try again."); }
+                  setTracking(false);
+                }}>{tracking ? "Checking..." : "Track order"}</button>
+              </div>
+              {trackOut ? (
+                <div className="box">
+                  <h3>Order #{trackOut.id} — {trackOut.status === "New" ? "Received" : trackOut.status}</h3>
+                  {trackOut.status === "Cancelled" ? <p>This order was cancelled. {wa ? <a href={wa} target="_blank" rel="noopener">Ask on WhatsApp</a> : null}</p> : (
+                    <div className="trackbar">{steps.map((st, i) => <span key={st} className={i <= stepIx ? "on" : ""}>{st === "New" ? "Received" : st}</span>)}</div>
+                  )}
+                  {trackOut.items.map((i, ix) => <div className="cdrow" key={ix}><span>{esc(i.name)} × {i.qty}</span><b>Rs. {i.price * i.qty}</b></div>)}
+                  <div className="cdrow"><span>Total</span><b>Rs. {trackOut.total}</b></div>
+                  {trackOut.neededDate ? <div className="cdrow"><span>Needed on</span><b>{trackOut.neededDate}</b></div> : null}
+                  <div className="pdacts">
+                    <button className="b o" onClick={() => { const c: Record<string, number> = {}; trackOut.items.forEach((i) => { if (byId.has(i.productId)) c[i.productId] = i.qty; }); if (Object.keys(c).length) { setCart(c); window.location.hash = "cart"; } else showToast("Those items are not available now"); }}>Reorder</button>
+                    {wa ? <a className="b o" href={`${wa}${wa.includes("?") ? "&" : "?"}text=${encodeURIComponent(`Hello Mukuberry, about my order #${trackOut.id}`)}`} target="_blank" rel="noopener">Change / cancel request on WhatsApp</a> : null}
+                  </div>
+                  <small className="cdnote">Status updates when the bakery confirms and delivers. We also confirm on call/WhatsApp.</small>
+                </div>
+              ) : null}
+            </>
+          ) : (
+            <>
+              <div className="crumbs"><button className="backbtn" onClick={() => { window.location.hash = "home"; }}><Icon n="chevLeft" /> Back</button><span><a href="#home">Home</a> <Icon n="chev" /> <b>My account</b></span></div>
+              <h2>My account</h2>
+              <p className="cdnote">No sign-up needed — your details, favourites, saved design and order history stay on this device only.</p>
+              <div className="box">
+                <h3>Saved details</h3>
+                <div className="cdrow"><span>Name</span><b>{esc(form.name || "Not saved")}</b></div>
+                <div className="cdrow"><span>Phone</span><b>{esc(form.phone || "Not saved")}</b></div>
+                <div className="cdrow"><span>Address</span><b>{esc(form.address || "Not saved")}</b></div>
+                <div className="pdacts">
+                  <a className="b o" href="#fav">Favourites ({favCount})</a>
+                  <a className="b o" href="#designer">Saved cake design</a>
+                  <a className="b o" href="#track">Track order</a>
+                  <button className="b o" onClick={() => { ["mukuberry_checkout_details", "mukuberry_order_history", "mukuberry_cake_design", "mukuberry_gift_options", "mukuberry_saved_items"].forEach((k) => { try { localStorage.removeItem(k); } catch { /* ignore */ } }); setForm({ name: "", phone: "", address: "", type: "cod", date: "", notes: "" }); setLandmark(""); setSavedItems([]); showToast("Saved data cleared from this device"); }}>Delete my saved data</button>
+                </div>
+              </div>
+              <h2>Order history (this device)</h2>
+              {history.length ? history.map((o) => (
+                <div className="box" key={o.id}>
+                  <div className="cdrow"><span>Order #{o.id}</span><b>Rs. {o.total}</b></div>
+                  {o.items.map((i, ix) => <div className="cdrow" key={ix}><span>{esc(i.n)} × {i.q}</span><b>Rs. {i.p * i.q}</b></div>)}
+                  <div className="pdacts">
+                    <button className="b o" onClick={() => { setTrack({ id: o.id, phone: o.p }); window.location.hash = "track"; }}>Track</button>
+                    <button className="b o" onClick={() => window.print()}>Receipt</button>
+                  </div>
+                </div>
+              )) : <div className="box">No orders on this device yet. <a href="#shop">Go shopping</a></div>}
+            </>
+          );
+        })() : page === "designer" ? (() => {
           const set = (k: string, v: string) => setDesign((d) => ({ ...d, [k]: v }));
           const chips = (label: string, k: string, opts: string[], note?: string) => (
             <div className="cdfield"><label>{label}</label>
@@ -729,7 +913,7 @@ export default function Home() {
                 <span><a href="#home">Home</a> <Icon n="chev" /> <a href="#shop">Shop</a> <Icon n="chev" /> <b>{esc(p.name)}</b></span>
               </div>
               <div className="pd">
-                <div className="pi pdimg">{p.image ? <img src={p.image} alt="" /> : <Icon n={p.category} />}{p.category === "cake" ? <span className="mto">Made to order</span> : null}</div>
+                <div className="pi pdimg">{p.image ? <img src={p.image} alt={p.name} loading="lazy" /> : <Icon n={p.category} />}{p.category === "cake" ? <span className="mto">Made to order</span> : null}</div>
                 <div>
                   <small className="qvcat">{CATN[p.category]}</small>
                   <h2 className="pdname">{esc(p.name)}</h2>
@@ -790,7 +974,7 @@ export default function Home() {
                 <div className="bs" id="bs" ref={bannerRef}>
                   {banners.map((x) => (
                     <a key={x.id} className="bi" href={x.link || undefined} target={/^https?:/.test(x.link || "") ? "_blank" : undefined} rel="noopener">
-                      <img src={x.image} alt="Banner" />
+                      <img src={x.image} alt="Mukuberry banner" loading="lazy" />
                     </a>
                   ))}
                 </div>
@@ -808,7 +992,7 @@ export default function Home() {
                   <a className="b" href="#shop"><Icon n="bag" /> Shop now</a>{" "}
                   <a className="b o" href="#cart">Book in advance</a>
                 </div>
-                <img src="/logo.png" alt="" />
+                <img src="/logo.png" alt="Mukuberry logo" />
               </div>
             )}
             <h2>Shop by category</h2>
@@ -868,7 +1052,7 @@ export default function Home() {
             </div>
             <h2>Meet Mukuberry</h2>
             <div className="box me">
-              <img src="/logo.png" alt="" />
+              <img src="/logo.png" alt="Mukuberry logo" />
               <div>
                 <p style={{ margin: "0 0 8px" }}>{esc(s.about ?? "")}</p>
                 <div className="hps">
@@ -896,6 +1080,11 @@ export default function Home() {
           ))}
         </div>
         <div>
+          <a href="#track">Track order</a>
+          <a href="#account">My account</a>
+          <a href="#help">Help &amp; guides</a>
+          <a href="#policies">Policies</a>
+          <a href="#designer">Cake designer</a>
           {footerLinks.map((l, i) => (
             <a key={i} href={l.b} target={/^https?:/.test(l.b) ? "_blank" : undefined} rel="noopener">{esc(l.a)}</a>
           ))}
@@ -926,7 +1115,7 @@ export default function Home() {
         <div className="mdl" onClick={(e) => { if (e.target === e.currentTarget) setQuick(null); }}>
           <div className="sheet qv" role="dialog" aria-modal="true" aria-label={quick.name}>
             <button className="x" onClick={() => setQuick(null)} aria-label="Close">×</button>
-            <div className="pi qvimg">{quick.image ? <img src={quick.image} alt="" /> : <Icon n={quick.category} />}</div>
+            <div className="pi qvimg">{quick.image ? <img src={quick.image} alt={quick.name} loading="lazy" /> : <Icon n={quick.category} />}</div>
             <small className="qvcat">{CATN[quick.category]}</small>
             <h3>{esc(quick.name)}</h3>
             <p>{esc(quick.description)}</p>
@@ -996,7 +1185,7 @@ export default function Home() {
 /* ── Cart / checkout ─────────────────────────────────────────────── */
 function CartView(props: {
   done: string | null;
-  lastOrder: { id: string } | null;
+  lastOrder: { id: string; total: number; items: { n: string; q: number; p: number }[]; n: string; p: string; a: string; t: string; d: string; m: string } | null;
   waLink: string;
   cartIds: string[];
   cart: Record<string, number>;
@@ -1015,11 +1204,15 @@ function CartView(props: {
   policyOk: boolean;
   setPolicyOk: (v: boolean) => void;
   formErr: Record<string, string>;
+  extra: { fulfil: string; cashNote: string; rider: string; locLink: string; callBefore: boolean };
+  setExtra: (e: { fulfil: string; cashNote: string; rider: string; locLink: string; callBefore: boolean }) => void;
+  orderError: string;
 }) {
-  const { done, lastOrder, waLink, cartIds, cart, byId, cartTotal, hasCake, form, setForm, leadDays, placing, onPlace, onChg, onKeepShopping, landmark, setLandmark, policyOk, setPolicyOk, formErr } = props;
+  const { done, lastOrder, waLink, cartIds, cart, byId, cartTotal, hasCake, form, setForm, leadDays, placing, onPlace, onChg, onKeepShopping, landmark, setLandmark, policyOk, setPolicyOk, formErr, extra, setExtra, orderError } = props;
   if (done) {
     return (
       <div className="box" style={{ textAlign: "center" }}>
+        <div className="confetti" aria-hidden="true">{Array.from({ length: 24 }, (_, i) => <span key={i} style={{ left: `${(i * 37) % 100}%`, animationDelay: `${(i % 8) * 0.08}s` }} />)}</div>
         <h2><Icon n="check" /> Order placed!</h2>
         <p>Thank you for choosing Mukuberry!</p>
         <div className="oid"><small>YOUR ORDER ID</small><b>#{done}</b></div>
@@ -1032,6 +1225,23 @@ function CartView(props: {
           <a className="b o" href="#shop" onClick={onKeepShopping}>Keep shopping</a>
         </p>
         <small>Your order ID helps us identify your order on WhatsApp.</small>
+        {lastOrder?.t === "adv" ? <div className="osum" style={{ textAlign: "left", marginTop: 12 }}><b>Advance payment reminder</b><p>Please complete advance payment after bakery confirmation so your date stays booked. The bakery will confirm amount and details on WhatsApp.</p></div> : null}
+        {lastOrder ? (
+          <>
+            <div className="receipt" id="mb-print-receipt">
+              <h3 style={{ textAlign: "center" }}>Mukuberry — Order Receipt</h3>
+              <div className="cdrow"><span>Order ID</span><b>#{lastOrder.id}</b></div>
+              <div className="cdrow"><span>Customer</span><b>{esc(lastOrder.n)}</b></div>
+              <div className="cdrow"><span>Phone</span><b>{esc(lastOrder.p)}</b></div>
+              <div className="cdrow"><span>Address</span><b>{esc(lastOrder.a)}</b></div>
+              {lastOrder.d ? <div className="cdrow"><span>Needed on</span><b>{lastOrder.d}</b></div> : null}
+              {lastOrder.items.map((i, ix) => <div className="cdrow" key={ix}><span>{esc(i.n)} × {i.q}</span><b>Rs. {i.p * i.q}</b></div>)}
+              <div className="cdrow"><span>Total</span><b>Rs. {lastOrder.total}</b></div>
+              <small>Thank you for choosing Mukuberry.</small>
+            </div>
+            <button className="b o" onClick={() => window.print()}>Download / Print receipt</button>
+          </>
+        ) : null}
       </div>
     );
   }
@@ -1095,6 +1305,25 @@ function CartView(props: {
             <option value="adv">Advance Booking (pay advance)</option>
           </select>
           {hasCake ? <small>Your cart has a cake, so Advance Booking is needed.</small> : null}
+          <div className="osum">
+            {form.type === "adv" ? <><b>Advance Booking</b><p>Advance payment details and amount are confirmed by the bakery on WhatsApp before your order is confirmed.</p><div className="cdrow"><span>Advance amount</span><b>To be confirmed</b></div><div className="cdrow"><span>Remaining amount</span><b>To be confirmed</b></div></>
+            : <><b>Cash on Delivery</b><p>Pay in cash when your order arrives.</p></>}
+          </div>
+          {form.type === "cod" ? <><label>Cash change note (optional)</label><input value={extra.cashNote} placeholder="I will pay with Rs. 5000 note" maxLength={100} onChange={(e) => setExtra({ ...extra, cashNote: e.target.value })} /></> : null}
+          <label>Delivery or Pickup?</label>
+          <div className="cats">
+            <button className={`chip ${extra.fulfil === "delivery" ? "on" : ""}`} onClick={() => setExtra({ ...extra, fulfil: "delivery" })}>Delivery</button>
+            <button className={`chip ${extra.fulfil === "pickup" ? "on" : ""}`} onClick={() => setExtra({ ...extra, fulfil: "pickup" })}>Pickup</button>
+          </div>
+          {extra.fulfil === "pickup" ? <p><small>Pickup address will be shared by the bakery on confirmation. Address above is not needed.</small></p> : <>
+            <label>Google Maps location link (optional)</label>
+            <input type="url" value={extra.locLink} placeholder="Paste your Google Maps link" onChange={(e) => setExtra({ ...extra, locLink: e.target.value })} />
+            <label className="giftcheck"><input type="checkbox" checked={extra.callBefore} onChange={(e) => setExtra({ ...extra, callBefore: e.target.checked })} /> Please call me before delivery</label>
+          </>}
+          <label>Delivery instructions (optional)</label>
+          <textarea rows={2} value={extra.rider} placeholder="Any special delivery instructions..." maxLength={500} onChange={(e) => setExtra({ ...extra, rider: e.target.value })} />
+          <div className="osum"><b>Before placing your order</b><p>{hasCake ? `Cake orders need at least ${leadDays} days advance notice.` : "Timing for other items will be confirmed by the bakery."}</p></div>
+          {hasCake ? <div className="osum"><b>Cake care (general advice)</b><p>Keep the cake flat, store in a cool place, carry from its base.</p></div> : null}
           <div style={{ display: form.type === "adv" ? "block" : "none" }}>
             <label>Needed on (date)</label>
             <input type="date" min={ymd(leadDays)} value={form.date} onChange={(e) => set("date", e.target.value)} />
@@ -1106,6 +1335,7 @@ function CartView(props: {
           <div className="pdacts"><a href="#shop">Back to shop</a>
             <button className="chip" onClick={() => { setForm({ name: "", phone: "", address: "", type: form.type, date: "", notes: "" }); setLandmark(""); try { localStorage.removeItem("mukuberry_checkout_details"); } catch { /* ignore */ } }}>Clear saved details</button>
           </div>
+          {orderError ? <div className="osum" role="alert"><b>We couldn&apos;t complete your order</b><p>{orderError}</p><button className="b o" disabled={placing} onClick={onPlace}>Try again</button></div> : null}
           <button className="b" onClick={onPlace} disabled={placing}>{placing ? <><span className="spin" /> Placing your order...</> : "Place order"}</button>
           <small style={{ display: "block", marginTop: 8, opacity: 0.65 }}>Your details are saved on this device only, to make checkout easier.</small>
         </div>

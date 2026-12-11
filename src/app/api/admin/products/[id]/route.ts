@@ -41,6 +41,7 @@ export async function PUT(
         description: p.description,
         visible: p.visible,
         image: p.image ?? null,
+        ...(p.sort !== undefined ? { sort: p.sort } : {}),
         updatedAt: new Date(),
       })
       .where(eq(products.id, id));

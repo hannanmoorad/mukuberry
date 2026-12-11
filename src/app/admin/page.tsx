@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { stripEmoji } from "@/lib/strip-emoji";
 
 /* ── Icons (line SVG only — the admin panel is emoji-free) ────────── */
@@ -165,6 +165,17 @@ export default function AdminPage() {
   const [sideOpen, setSideOpen] = useState(false);
   const [selected, setSelected] = useState<string[]>([]);
   const [openOrder, setOpenOrder] = useState<string | null>(null);
+  const [oSearch, setOSearch] = useState("");
+  const [oStatus, setOStatus] = useState("all");
+  const [oDate, setODate] = useState("all");
+  const [pSearch, setPSearch] = useState("");
+  const [pCat, setPCat] = useState("all");
+  const [bulk, setBulk] = useState({ mode: "increase", amount: "", running: false, done: 0 });
+  const [undoStack, setUndoStack] = useState<Product[]>([]);
+  const [soundOn, setSoundOn] = useState(false);
+  const [paidMark, setPaidMark] = useState<Record<string, boolean>>({});
+  const [innerNote, setInnerNote] = useState<Record<string, string>>({});
+  const [archiveOld, setArchiveOld] = useState(false);
 
   const loadAll = async () => {
     const [p, b, u, o, s] = await Promise.all([
@@ -347,6 +358,78 @@ export default function AdminPage() {
   }, [orders]);
   const recentOrders = useMemo(() => orders.slice(0, 5), [orders]);
   const newCount = orders.filter((o) => o.status === "New").length;
+  /* 1000-ideas 521-540 admin extras — all computed from real orders */
+  const advanceOrders = orders.filter((o) => o.type === "adv" && o.status !== "Cancelled").sort((a, b) => (a.neededDate ?? "9999").localeCompare(b.neededDate ?? "9999"));
+  const todayStr = new Date().toISOString().slice(0, 10);
+  const overdue = advanceOrders.filter((o) => o.neededDate && o.neededDate < todayStr && o.status !== "Delivered");
+  const topProducts = (() => { const m = new Map<string, number>(); orders.filter((o) => o.status !== "Cancelled").forEach((o) => o.items.forEach((i) => m.set(i.name, (m.get(i.name) ?? 0) + i.qty))); return [...m.entries()].sort((a, b) => b[1] - a[1]).slice(0, 5); })();
+  const weekSales = Array.from({ length: 7 }, (_, ix) => { const d = new Date(); d.setDate(d.getDate() - (6 - ix)); const key = d.toDateString(); const os = orders.filter((o) => new Date(o.createdAt).toDateString() === key && o.status !== "Cancelled"); return { label: d.toLocaleDateString("en", { weekday: "short" }), sales: os.reduce((s, o) => s + o.total, 0), count: os.length }; });
+  const weekMax = Math.max(1, ...weekSales.map((d) => d.sales));
+  const filteredOrders = orders.filter((o) => {
+    const q = oSearch.trim().toLowerCase();
+    const okQ = !q || o.id.includes(q) || o.customerName.toLowerCase().includes(q) || o.phone.includes(q);
+    const okS = oStatus === "all" || o.status === oStatus;
+    const age = Date.now() - new Date(o.createdAt).getTime();
+    const okD = oDate === "all" || (oDate === "today" && new Date(o.createdAt).toDateString() === new Date().toDateString()) || (oDate === "week" && age < 7 * 864e5);
+    const okA = !archiveOld || !((o.status === "Delivered" || o.status === "Cancelled") && age > 30 * 864e5);
+    return okQ && okS && okD && okA;
+  });
+  /* 545-578 admin products/orders extras */
+  const prevOrderCount = useRef<number | null>(null);
+  useEffect(() => {
+    try {
+      setPaidMark(JSON.parse(localStorage.getItem("mukuberry_admin_paid") || "{}"));
+      setInnerNote(JSON.parse(localStorage.getItem("mukuberry_admin_notes") || "{}"));
+      setArchiveOld(localStorage.getItem("mukuberry_admin_archive") === "1");
+    } catch { /* device-only extras */ }
+  }, []);
+  useEffect(() => {
+    if (prevOrderCount.current !== null && orders.length > prevOrderCount.current && soundOn) {
+      try {
+        const AC = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
+        const ctx = new AC(); const o = ctx.createOscillator(); const g = ctx.createGain();
+        o.frequency.value = 880; g.gain.value = 0.08; o.connect(g); g.connect(ctx.destination);
+        o.start(); o.stop(ctx.currentTime + 0.25);
+      } catch { /* sound optional */ }
+    }
+    prevOrderCount.current = orders.length;
+  }, [orders.length, soundOn]);
+  const putProduct = (p: Product, patch: Partial<Product>) => api(`/api/admin/products/${p.id}`, { method: "PUT", body: JSON.stringify({ name: p.name, category: p.category, price: p.price, minQty: p.minQty, unit: p.unit, description: p.description, visible: p.visible, image: p.image, sort: p.sort, ...patch }) });
+  const duplicateProduct = (p: Product) => { setEdit(null); setPForm({ name: `${p.name} (Copy)`, category: p.category, price: String(p.price), minQty: String(p.minQty), unit: p.unit, description: p.description, visible: p.visible, image: p.image }); window.scrollTo(0, 0); flash("Copied — review and Save to create"); };
+  const moveProduct = async (p: Product, dir: -1 | 1) => {
+    const sorted = [...products].sort((a, b) => a.sort - b.sort);
+    const i = sorted.findIndex((x) => x.id === p.id); const j = i + dir;
+    if (i < 0 || j < 0 || j >= sorted.length) return;
+    const other = sorted[j];
+    try { setUndoStack([p, other]); await putProduct(p, { sort: other.sort === p.sort ? p.sort + dir : other.sort }); await putProduct(other, { sort: p.sort }); await loadAll(); flash("Order updated"); }
+    catch { flash("Reorder failed"); }
+  };
+  const runBulk = async () => {
+    const amt = Math.round(+bulk.amount); const sel = products.filter((p) => selected.includes(p.id));
+    if (!sel.length || !(amt >= 0)) return flash("Select products and enter amount");
+    const previews = sel.map((p) => ({ p, price: bulk.mode === "increase" ? p.price + amt : bulk.mode === "decrease" ? p.price - amt : amt }));
+    if (previews.some((x) => x.price < 1)) return flash("Price would go below Rs. 1");
+    if (!window.confirm(`Update ${sel.length} product prices?`)) return;
+    setBulk({ ...bulk, running: true, done: 0 }); setUndoStack(sel);
+    let done = 0;
+    try { for (const x of previews) { await putProduct(x.p, { price: x.price }); done++; setBulk((b) => ({ ...b, done })); } await loadAll(); setSelected([]); flash(`Updated ${done} prices`); }
+    catch { flash(`Stopped after ${done} updates — Undo available`); }
+    setBulk((b) => ({ ...b, running: false }));
+  };
+  const undoLast = async () => {
+    if (!undoStack.length) return;
+    try { for (const p of undoStack) await putProduct(p, {}); setUndoStack([]); await loadAll(); flash("Undone"); }
+    catch { flash("Undo failed — refresh and check"); }
+  };
+  const shownProducts = products.filter((p) => (pCat === "all" || p.category === pCat) && (!pSearch.trim() || p.name.toLowerCase().includes(pSearch.trim().toLowerCase())));
+  const phoneCounts = orders.reduce<Record<string, number>>((m, o) => { const k = o.phone.replace(/\D/g, ""); m[k] = (m[k] ?? 0) + 1; return m; }, {});
+  const waNum = (phone: string) => { const d = phone.replace(/\D/g, ""); return d.startsWith("0") ? "92" + d.slice(1) : d; };
+  const exportCSV = () => {
+    const esc = (v: unknown) => `"${String(v ?? "").replace(/"/g, '""')}"`;
+    const rows = [["Order ID", "Customer", "Phone", "Address", "Type", "Needed", "Notes", "Total", "Status", "Placed"], ...filteredOrders.map((o) => [o.id, o.customerName, o.phone, o.address, o.type, o.neededDate ?? "", o.notes, o.total, o.status, o.createdAt])];
+    const blob = new Blob(["\uFEFF" + rows.map((r) => r.map(esc).join(",")).join("\r\n")], { type: "text/csv;charset=utf-8" });
+    const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = `mukuberry-orders-${todayStr}.csv`; a.click(); URL.revokeObjectURL(a.href);
+  };
 
   if (checking) {
     return (
@@ -477,6 +560,7 @@ export default function AdminPage() {
               </div>
               <div className="adm-today">
                 <span><b>Today</b> · {stats.todayCount} order{stats.todayCount === 1 ? "" : "s"} · Rs. {stats.todaySales.toLocaleString()} sales</span>
+                <span><b>Tomorrow bookings</b> · {advanceOrders.filter((o) => o.neededDate === new Date(Date.now() + 864e5).toISOString().slice(0, 10)).length} · <b>This month</b> · Rs. {orders.filter((o) => o.status !== "Cancelled" && new Date(o.createdAt).getMonth() === new Date().getMonth() && new Date(o.createdAt).getFullYear() === new Date().getFullYear()).reduce((s, o) => s + o.total, 0).toLocaleString()} sales</span>
                 <span className="adm-muted">{new Date().toLocaleDateString("en-GB", { weekday: "long", day: "numeric", month: "long", year: "numeric" })}</span>
               </div>
               <div className="adm-grid2">
@@ -501,6 +585,25 @@ export default function AdminPage() {
                   )) : <p className="adm-muted">No orders yet.</p>}
                   <button className="b o adm-link-btn" onClick={() => setTab("orders")}>View all orders</button>
                 </div>
+              </div>
+              {overdue.length ? <div className="adm-card adm-warn"><h3>Overdue advance orders</h3>{overdue.map((o) => <div className="adm-recent-row" key={o.id}><span><b>#{o.id}</b><small>{stripEmoji(o.customerName)} · needed {o.neededDate}</small></span><span className={`adm-pill ${statusClass(o.status)}`}>{o.status}</span></div>)}</div> : null}
+              <div className="adm-grid2">
+                <div className="adm-card"><h3>Weekly sales</h3>
+                  <div className="adm-chart">{weekSales.map((d) => <span key={d.label + d.sales} className="adm-chart-col"><small>Rs. {d.sales}</small><span className="adm-chart-track"><i style={{ height: `${Math.max(3, (d.sales / weekMax) * 100)}%` }} /></span><b>{d.label}</b><small>{d.count} orders</small></span>)}</div>
+                </div>
+                <div className="adm-card"><h3>Top products</h3>
+                  {topProducts.length ? topProducts.map(([n, q], i) => <div className="adm-recent-row" key={n}><span><b>{i + 1}. {stripEmoji(n)}</b></span><b>{q} sold</b></div>) : <p className="adm-muted">No sales yet.</p>}
+                </div>
+              </div>
+              <div className="adm-card"><h3>Advance bookings</h3>
+                {advanceOrders.length ? advanceOrders.slice(0, 8).map((o) => (
+                  <div className="adm-recent-row" key={o.id}>
+                    <span><b>#{o.id}</b><small>{stripEmoji(o.customerName)} · needed {o.neededDate ?? "—"}</small></span>
+                    <span className={`adm-pill ${statusClass(o.status)}`}>{o.status}</span><b>Rs. {o.total}</b>
+                    {o.status === "New" ? <button className="b o adm-small" onClick={() => setOrderStatus(o.id, "Confirmed")}>Confirm</button> : null}
+                    {o.status === "Confirmed" ? <button className="b o adm-small" onClick={() => setOrderStatus(o.id, "Delivered")}>Delivered</button> : null}
+                  </div>
+                )) : <p className="adm-muted">No advance bookings.</p>}
               </div>
             </>
           )}
@@ -539,8 +642,16 @@ export default function AdminPage() {
 
               <div className="adm-card adm-table-card">
                 <div className="adm-table-head">
-                  <h3>Products · {products.length}</h3>
+                  <h3>Products · {shownProducts.length} of {products.length}</h3>
                   {selected.length ? <span className="adm-muted">{selected.length} selected</span> : null}
+                  {undoStack.length ? <button className="b o adm-small" onClick={undoLast}>Undo last change</button> : null}
+                </div>
+                <div className="adm-filters">
+                  <input type="search" placeholder="Search products" value={pSearch} onChange={(e) => setPSearch(e.target.value)} />
+                  <select value={pCat} onChange={(e) => setPCat(e.target.value)}><option value="all">All categories</option>{Object.entries(CATN).map(([c, n]) => <option key={c} value={c}>{n}</option>)}</select>
+                  <select value={bulk.mode} onChange={(e) => setBulk({ ...bulk, mode: e.target.value })}><option value="increase">Increase by Rs.</option><option value="decrease">Decrease by Rs.</option><option value="set">Set price Rs.</option></select>
+                  <input type="number" min="0" placeholder="Amount" value={bulk.amount} onChange={(e) => setBulk({ ...bulk, amount: e.target.value })} />
+                  <button className="b adm-small" onClick={runBulk} disabled={bulk.running || !selected.length}>{bulk.running ? `Updating ${bulk.done}…` : "Apply to selected"}</button>
                 </div>
                 {products.length ? (
                   <div className="adm-table-wrap">
@@ -549,7 +660,7 @@ export default function AdminPage() {
                         <tr><th></th><th>Product</th><th>Category</th><th>Price</th><th>Min qty</th><th>Status</th><th></th></tr>
                       </thead>
                       <tbody>
-                        {products.map((p) => (
+                        {shownProducts.map((p) => (
                           <tr key={p.id}>
                             <td><input type="checkbox" checked={selected.includes(p.id)} onChange={() => toggleSelect(p.id)} aria-label={`Select ${p.name}`} /></td>
                             <td>
@@ -566,6 +677,9 @@ export default function AdminPage() {
                             <td>{p.visible ? <span className="adm-pill ok">Active</span> : <span className="adm-pill warn"><Icon n="ban" /> Hidden</span>}</td>
                             <td>
                               <span className="adm-row-actions">
+                                <button className="adm-icon-btn" onClick={() => moveProduct(p, -1)} aria-label="Move up" title="Move up"><Icon n="chevUp" /></button>
+                                <button className="adm-icon-btn" onClick={() => moveProduct(p, 1)} aria-label="Move down" title="Move down"><Icon n="chevDown" /></button>
+                                <button className="b o adm-small" onClick={() => duplicateProduct(p)}>Duplicate</button>
                                 <button className="adm-icon-btn" onClick={() => toggleVisible(p)} aria-label={p.visible ? "Hide product" : "Show product"} title={p.visible ? "Hide from shop" : "Show in shop"}><Icon n={p.visible ? "eyeOff" : "eye"} /></button>
                                 <button className="adm-icon-btn" onClick={() => startEdit(p)} aria-label="Edit product" title="Edit"><Icon n="pencil" /></button>
                                 <button className="adm-icon-btn" style={confirmDelete === "p" + p.id ? { background: "#d9534f", color: "#fff", borderColor: "#d9534f" } : undefined} onClick={() => del("p", p.id)} aria-label="Delete product" title={confirmDelete === "p" + p.id ? "Tap again to confirm delete" : "Delete"}><Icon n="trash" /></button>
@@ -584,15 +698,24 @@ export default function AdminPage() {
           {/* ── Orders ────────────────────────────────────────── */}
           {tab === "orders" && (
             <div className="adm-card adm-table-card">
-              <div className="adm-table-head"><h3>Orders · {orders.length}</h3></div>
-              {orders.length ? (
+              <div className="adm-table-head"><h3>Orders · {filteredOrders.length} of {orders.length}</h3>
+                <button className="b o adm-small" onClick={exportCSV} disabled={!filteredOrders.length}>Export CSV</button>
+              </div>
+              <div className="adm-filters">
+                <input type="search" placeholder="Search ID, customer or phone" value={oSearch} onChange={(e) => setOSearch(e.target.value)} />
+                <select value={oStatus} onChange={(e) => setOStatus(e.target.value)}><option value="all">All statuses</option>{STATUSES.map((s) => <option key={s}>{s}</option>)}</select>
+                <select value={oDate} onChange={(e) => setODate(e.target.value)}><option value="all">All dates</option><option value="today">Today</option><option value="week">Last 7 days</option></select>
+                <label className="adm-check"><input type="checkbox" checked={soundOn} onChange={(e) => setSoundOn(e.target.checked)} /> New order sound</label>
+                <label className="adm-check"><input type="checkbox" checked={archiveOld} onChange={(e) => { setArchiveOld(e.target.checked); localStorage.setItem("mukuberry_admin_archive", e.target.checked ? "1" : "0"); }} /> Hide old done orders (device only)</label>
+              </div>
+              {filteredOrders.length ? (
                 <div className="adm-table-wrap">
                   <table className="adm-table">
                     <thead>
                       <tr><th>Order</th><th>Customer</th><th>Placed</th><th>Payment</th><th>Status</th><th>Total</th><th></th></tr>
                     </thead>
                     <tbody>
-                      {orders.map((o) => (
+                      {filteredOrders.map((o) => (
                         <tr key={o.id}>
                           <td><b>#{o.id}</b></td>
                           <td>
@@ -623,7 +746,20 @@ export default function AdminPage() {
                   <p><b>Items:</b> {o.items.map((i) => `${stripEmoji(i.name)} × ${i.qty}`).join(", ")}</p>
                   {o.notes ? <p><Icon n="note" /> {stripEmoji(o.notes)}</p> : null}
                   <p className="adm-muted">{o.mailSent ? "Order email sent" : "Order email not sent (check order email setting)"} · {fmtDateTime(o.createdAt)}</p>
-                  <button className="b d adm-small" onClick={() => del("o", o.id)}>{confirmDelete === "o" + o.id ? "Sure?" : "Delete order"}</button>
+                  <label>Internal note (device only)</label>
+                  <input value={innerNote[o.id] ?? ""} placeholder="Private note…" onChange={(e) => { const n = { ...innerNote, [o.id]: e.target.value }; setInnerNote(n); localStorage.setItem("mukuberry_admin_notes", JSON.stringify(n)); }} />
+                  <div className="adm-actions">
+                    {phoneCounts[o.phone.replace(/\D/g, "")] > 1 ? <span className="adm-pill ok">Returning customer</span> : null}
+                    <button className="b o adm-small" onClick={() => { const n = { ...paidMark, [o.id]: !paidMark[o.id] }; setPaidMark(n); localStorage.setItem("mukuberry_admin_paid", JSON.stringify(n)); }}>{paidMark[o.id] ? "Paid (device mark)" : "Mark paid"}</button>
+                    <a className="b o adm-small" href={`tel:${o.phone.replace(/[^\d+]/g, "")}`}>Call customer</a>
+                    <select className="adm-status-select" defaultValue="" onChange={(e) => { const v = e.target.value; e.target.value = ""; if (!v) return; const msgs: Record<string, string> = { confirmed: `Hello ${o.customerName}, your Mukuberry order #${o.id} is confirmed. Thank you!`, advance: `Hello ${o.customerName}, your Mukuberry order #${o.id} total is Rs. ${o.total}. Please share advance payment to confirm booking.`, delivery: `Hello ${o.customerName}, your Mukuberry order #${o.id} is out for delivery. Please keep your phone nearby.`, thanks: `Hello ${o.customerName}, thank you for choosing Mukuberry! We hope you enjoy your treats.` }; window.open(`https://wa.me/${waNum(o.phone)}?text=${encodeURIComponent(msgs[v])}`, "_blank", "noopener"); }}>
+                      <option value="" disabled>Reply template…</option><option value="confirmed">Order confirmed</option><option value="advance">Advance payment</option><option value="delivery">Out for delivery</option><option value="thanks">Thank you</option>
+                    </select>
+                    <a className="b o adm-small" target="_blank" rel="noopener" href={`https://wa.me/${o.phone.replace(/\D/g, "").startsWith("0") ? "92" + o.phone.replace(/\D/g, "").slice(1) : o.phone.replace(/\D/g, "")}?text=${encodeURIComponent(`Hello ${o.customerName}, regarding your Mukuberry order #${o.id}.`)}`}>WhatsApp customer</a>
+                    <button className="b o adm-small" onClick={() => { navigator.clipboard?.writeText(o.address).catch(() => {}); setMsg("Address copied"); }}>Copy address</button>
+                    <button className="b o adm-small" onClick={() => window.print()}>Print slip</button>
+                    <button className="b d adm-small" onClick={() => del("o", o.id)}>{confirmDelete === "o" + o.id ? "Sure?" : "Delete order"}</button>
+                  </div>
                 </div>
               ))}
             </div>

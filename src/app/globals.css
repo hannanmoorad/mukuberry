@@ -485,3 +485,38 @@ footer p svg{flex:none;vertical-align:middle}
 .oid b{font-family:'Baloo 2',cursive;font-size:30px;color:var(--pri2)}
 .spin{display:inline-block;width:15px;height:15px;border:2px solid #ffffff66;border-top-color:#fff;border-radius:50%;animation:spin .7s linear infinite;vertical-align:-3px}
 @keyframes spin{to{transform:rotate(360deg)}}
+
+/* ── 1000-ideas batch 241–280 Payment + Delivery (ChatGPT draft, adapted) ── */
+.receipt{border:1px solid var(--line);border-radius:16px;padding:16px;margin:14px 0;text-align:left;background:#fff}
+@media print{body *{visibility:hidden!important}#mb-print-receipt,#mb-print-receipt *{visibility:visible!important}#mb-print-receipt{position:absolute;left:0;top:0;width:100%;border:none}}
+
+/* ── 1000-ideas batch 281–320 Tracking + Account ── */
+.trackbar{display:flex;gap:8px;margin:14px 0}
+.trackbar span{flex:1;text-align:center;padding:10px 4px;border-radius:12px;background:var(--soft);font-weight:800;font-size:12px;opacity:.55}
+.trackbar span.on{background:linear-gradient(110deg,var(--pri),var(--pk2));color:#fff;opacity:1}
+
+/* ── 1000-ideas batch 321–420 Trust/Fun/Content (ChatGPT draft, adapted) ── */
+.faqbtn{display:flex;justify-content:space-between;gap:12px;width:100%;background:none;border:0;font:800 14px Quicksand,sans-serif;color:var(--ink);cursor:pointer;text-align:left;padding:4px 0}
+.confetti{position:fixed;inset:0;overflow:hidden;pointer-events:none;z-index:30}
+.confetti span{position:absolute;top:-20px;width:8px;height:13px;border-radius:2px;background:var(--pri);animation:confetti 2.8s ease-in forwards}
+.confetti span:nth-child(3n){background:var(--pk2)}
+.confetti span:nth-child(3n+1){background:var(--sky)}
+@keyframes confetti{to{transform:translateY(110vh) rotate(720deg);opacity:0}}
+.heart:active{animation:heartpop .4s ease}
+@keyframes heartpop{45%{transform:scale(1.3)}}
+@media (prefers-reduced-motion:reduce){.confetti{display:none}}
+
+/* ── 1000-ideas batch 441–520 Design/Accessibility/Speed/SEO ── */
+button,a,input,select,textarea{min-height:40px}
+:focus-visible{outline:3px solid var(--pri2);outline-offset:2px;border-radius:8px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important;transition-duration:.01ms!important;scroll-behavior:auto!important}}
+img{max-width:100%}
+
+/* ── 1000-ideas batch 521–540 Admin dashboard/orders ── */
+.adm-filters{display:flex;gap:10px;flex-wrap:wrap;margin:12px 0}
+.adm-filters input,.adm-filters select{flex:1;min-width:150px;padding:10px 12px;border:1px solid var(--line);border-radius:11px;font:600 13px Quicksand,sans-serif;color:var(--ink);background:#fff}
+.adm-chart{display:grid;grid-template-columns:repeat(7,1fr);gap:8px;align-items:end}
+.adm-chart-col{display:flex;flex-direction:column;align-items:center;gap:5px;font-size:11px}
+.adm-chart-track{height:110px;width:100%;max-width:42px;background:var(--soft);border-radius:9px;display:flex;align-items:flex-end;overflow:hidden}
+.adm-chart-track i{display:block;width:100%;background:linear-gradient(180deg,var(--pri),var(--pri2));border-radius:8px 8px 0 0}
+.adm-warn{border-color:#ffd9d3;background:#fff7f5}

@@ -2,9 +2,21 @@ import type { Metadata, Viewport } from "next";
 import "./globals.css";
 
 export const metadata: Metadata = {
+  metadataBase: new URL("https://mukuberry.cv"),
   title: "Mukuberry – Homemade Brownies, Cakes & Cookies",
   description:
     "Fudgy brownies, dreamy cakes & cosy cookies, baked fresh at home. Cash on Delivery & Advance Booking.",
+  keywords: ["Mukuberry", "brownies", "cakes", "cookies", "homemade bakery", "Pakistan"],
+  openGraph: {
+    title: "Mukuberry – Homemade Brownies, Cakes & Cookies",
+    description: "Fudgy brownies, dreamy cakes & cosy cookies, baked fresh at home. Cash on Delivery & Advance Booking.",
+    url: "https://mukuberry.cv",
+    siteName: "Mukuberry",
+    type: "website",
+    images: [{ url: "/logo.png" }],
+  },
+  twitter: { card: "summary", title: "Mukuberry", description: "Homemade brownies, cakes & cookies." },
+  robots: { index: true, follow: true },
 };
 
 export const viewport: Viewport = {
