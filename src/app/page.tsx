@@ -28,6 +28,7 @@ const IC: Record<string, string> = {
   brownie: '<rect x="3" y="7" width="18" height="12" rx="2"/><path d="M3 13h18M9 7v12M15 7v12M7 4h.01M12 4h.01M17 4h.01"/>',
   cake: '<path d="M20 21v-8a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8"/><path d="M4 16s.5-1 2-1 2.5 2 4 2 2.5-2 4-2 2.5 2 4 2 2-1 2-1M2 21h20M7 8v3M12 8v3M17 8v3M7 4h.01M12 4h.01M17 4h.01"/>',
   cookie: '<path d="M12 2a10 10 0 1 0 10 10 4 4 0 0 1-5-5 4 4 0 0 1-5-5"/><path d="M8.5 8.5v.01M16 15.5v.01M12 12v.01M11 17v.01M7 14v.01"/>',
+  home: '<path d="m3 10 9-7 9 7v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/><path d="M9 22v-8h6v8"/>',
   bag: '<path d="M6 2 3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4zM3 6h18"/><path d="M16 10a4 4 0 0 1-8 0"/>',
   cart: '<circle cx="8" cy="21" r="1"/><circle cx="19" cy="21" r="1"/><path d="M2 2h2l2.7 12.4a2 2 0 0 0 2 1.6h9.8a2 2 0 0 0 2-1.6L22 7H5"/>',
   check: '<circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/>',
@@ -143,6 +144,7 @@ export default function Home() {
   const live = useMemo(() => (data?.products ?? []).filter((p) => p.visible), [data]);
   const byId = useMemo(() => new Map(live.map((p) => [p.id, p])), [live]);
   const cartCount = Object.values(cart).reduce((a, b) => a + b, 0);
+  const favCount = Object.keys(fav).filter((id) => fav[id]).length;
   const cartIds = Object.keys(cart).filter((id) => byId.has(id));
   const cartTotal = cartIds.reduce((a, id) => a + byId.get(id)!.price * cart[id], 0);
   const hasCake = cartIds.some((id) => byId.get(id)?.category === "cake");
@@ -322,6 +324,8 @@ export default function Home() {
 
   return (
     <>
+      {/* 1000-ideas #38 Skip to content (focus only — hash is routing) */}
+      <a href="#home" className="skip" onClick={(e) => { e.preventDefault(); document.getElementById("app")?.focus(); }}>Skip to content</a>
       <header>
         <div className="logo" onClick={() => { window.location.hash = "home"; }}>
           <img src="/logo.png" alt="" />
@@ -330,6 +334,9 @@ export default function Home() {
         <nav id="nv">
           <a href="#home" className={page === "home" ? "on" : ""}>Home</a>
           <a href="#shop" className={page === "shop" ? "on" : ""}>Shop</a>
+          <a href="#fav" className={page === "fav" ? "on" : ""}>
+            <Icon n="heart" /> Favourites{favCount ? ` (${favCount})` : ""}
+          </a>
           <a href="#cart" className={page === "cart" ? "on" : ""}>
             <Icon n="cart" /> Cart{cartCount ? ` (${cartCount})` : ""}
           </a>
@@ -337,9 +344,14 @@ export default function Home() {
       </header>
       <div id="nt" className="note" style={{ display: note ? "block" : "none" }}>{esc(note)}</div>
 
-      <main id="app">
+      <main id="app" tabIndex={-1}>
+        <div key={page} className="page-anim">
         {page === "shop" ? (
           <>
+            <div className="crumbs">
+              <button className="backbtn" onClick={() => { window.location.hash = "home"; }}><Icon n="chevLeft" /> Back</button>
+              <span><a href="#home">Home</a> <Icon n="chev" /> <b>Shop</b></span>
+            </div>
             <h2><Icon n="bag" /> Our Shop</h2>
             <div className="cats">
               {(["all", "brownie", "cake", "cookie"] as const).map((c) => (
@@ -354,12 +366,42 @@ export default function Home() {
             </div>
           </>
         ) : page === "cart" ? (
+          <>
+            <div className="crumbs">
+              <button className="backbtn" onClick={() => { window.location.hash = "shop"; }}><Icon n="chevLeft" /> Back</button>
+              <span><a href="#home">Home</a> <Icon n="chev" /> <a href="#shop">Shop</a> <Icon n="chev" /> <b>Cart</b></span>
+            </div>
           <CartView
             done={done} lastOrder={lastOrder} waLink={lastOrder ? waOrderLink(lastOrder) : ""}
             cartIds={cartIds} cart={cart} byId={byId} cartTotal={cartTotal} hasCake={hasCake}
             form={form} setForm={setForm} leadDays={leadDays} placing={placing}
             onPlace={placeOrder} onChg={chg} onKeepShopping={() => { setDone(null); window.location.hash = "shop"; }}
           />
+          </>
+        ) : page === "fav" ? (
+          <>
+            <div className="crumbs">
+              <button className="backbtn" onClick={() => { window.location.hash = "home"; }}><Icon n="chevLeft" /> Back</button>
+              <span><a href="#home">Home</a> <Icon n="chev" /> <b>Favourites</b></span>
+            </div>
+            <h2><Icon n="heart" /> Your Favourites</h2>
+            {live.filter((p) => fav[p.id]).length ? (
+              <div className="g">{live.filter((p) => fav[p.id]).map(card)}</div>
+            ) : (
+              <div className="box">
+                <h3>No favourites yet</h3>
+                <p>Tap the heart on any treat and it will wait for you here.</p>
+                <a className="b" href="#shop"><Icon n="bag" /> Browse the shop</a>
+              </div>
+            )}
+          </>
+        ) : page !== "home" && page !== "" ? (
+          <div className="box notfound">
+            <div className="nf-num">404</div>
+            <h2>This page is missing</h2>
+            <p>Looks like this sweet little corner does not exist. Let us get you back home.</p>
+            <a className="b" href="#home"><Icon n="home" /> Back to Home</a>
+          </div>
         ) : (
           <>
             {banners.length ? (
@@ -458,6 +500,7 @@ export default function Home() {
             </div>
           </>
         )}
+        </div>
       </main>
 
       <footer id="ft">
@@ -489,6 +532,13 @@ export default function Home() {
           </button>
         ) : null}
       </footer>
+      {/* 1000-ideas #21 Bottom menu on mobile */}
+      <nav className="botnav" aria-label="Mobile navigation">
+        <a href="#home" className={page === "home" ? "on" : ""}><Icon n="home" /><span>Home</span></a>
+        <a href="#shop" className={page === "shop" ? "on" : ""}><Icon n="bag" /><span>Shop</span></a>
+        <a href="#fav" className={page === "fav" ? "on" : ""}><Icon n="heart" /><span>Favourites{favCount ? ` (${favCount})` : ""}</span></a>
+        <a href="#cart" className={page === "cart" ? "on" : ""}><Icon n="cart" /><span>Cart{cartCount ? ` (${cartCount})` : ""}</span></a>
+      </nav>
 
       <div id="t" style={{ display: toast ? "block" : "none" }}>{toast}</div>
 
