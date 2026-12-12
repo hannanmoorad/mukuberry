@@ -186,5 +186,10 @@ $('copy').onclick=async()=>{try{await navigator.clipboard.writeText(summary());$
 $('reset').onclick=()=>{S={...DEF,top:[...DEF.top]};lit=true;slice=false;['name','msg','num'].forEach(id=>$(id).value=S[id]);render()};
 render();
 </script>
-</body>
+<script>
+function sendH(){parent.postMessage({mukuberryDesignerHeight:document.documentElement.scrollHeight},"*")}
+window.addEventListener("load",sendH);window.addEventListener("resize",sendH);
+new MutationObserver(sendH).observe(document.body,{childList:true,subtree:true,attributes:true});
+setInterval(sendH,800);
+</script></body>
 </html>

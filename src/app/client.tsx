@@ -887,7 +887,7 @@ export default function Home({ initial }: { initial: SiteData }) {
               </div>
               <h2><Icon n="cake" /> Design your cake</h2>
               <p className="cdnote">Pick your dream cake below. This sends an enquiry — your cake is confirmed only after the bakery replies and confirms price and date. Reference photo? Send it on WhatsApp with your enquiry.</p>
-              <iframe src="/cake-designer.html" title="Live cake designer" className="cdframe" loading="lazy" />
+              <iframe src="/cake-designer.html" title="Live cake designer" className="cdframe" scrolling="no" onLoad={(e)=>{const f=e.currentTarget;const h=(ev:MessageEvent)=>{if(ev.data&&ev.data.mukuberryDesignerHeight){f.style.height=(ev.data.mukuberryDesignerHeight+8)+"px"}};window.addEventListener("message",h);}} />
               {wa ? <a className="b pdwa" href={`${wa}${wa.includes("?") ? "&" : "?"}text=${encodeURIComponent("Hello Mukuberry! I designed a cake on your website and would like to enquire. I will paste my design summary here.")}`} target="_blank" rel="noopener"><SocIcon n="whatsapp" /> Send design on WhatsApp</a> : null}
             </>
           );
