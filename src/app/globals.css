@@ -587,3 +587,21 @@ footer .powered{vertical-align:baseline}
 footer .powered a{vertical-align:baseline;position:static;transform:none;line-height:inherit;font-size:inherit}
 footer .powered{display:block;text-align:center}
 footer .powered span{display:inline-block}
+
+/* Admin VIP polish Dec 13 - every page proper */
+.adm{background:linear-gradient(160deg,#dff2ff,#fff0f6 55%,#eaf7ff)!important;min-height:100vh}
+.adm-side{background:rgba(255,255,255,.88)!important;backdrop-filter:blur(14px);border-right:1px solid #d9eefb!important;box-shadow:8px 0 30px rgba(29,143,209,.10)}
+.adm-nav-item{border-radius:16px!important;padding:11px 14px!important;margin:2px 8px}
+.adm-nav-item.on{background:linear-gradient(135deg,#1d8fd1,#ff7eb6)!important;color:#fff!important;box-shadow:0 10px 24px rgba(255,126,182,.32)}
+.adm-top{background:rgba(255,255,255,.85)!important;backdrop-filter:blur(14px);border-bottom:1px solid #d9eefb!important;position:sticky;top:0;z-index:20}
+.adm-content{padding:22px!important;max-width:1400px;margin:auto;width:100%}
+.adm-head h1,.adm-head h2{font-size:30px!important;letter-spacing:.3px}
+.adm-card,.adm-panel,.adm-stat,.adm-box{background:rgba(255,255,255,.92)!important;border:1px solid #d9eefb!important;border-radius:24px!important;box-shadow:0 14px 34px rgba(35,64,90,.10)!important;padding:18px!important}
+.adm table{width:100%;border-collapse:separate;border-spacing:0;background:#fff;border-radius:20px;overflow:hidden;box-shadow:0 12px 30px rgba(35,64,90,.08)}
+.adm th{background:#eef7ff!important;color:#1d8fd1!important;text-transform:uppercase;letter-spacing:.8px;font-size:12px;padding:13px!important;text-align:left}
+.adm td{padding:13px!important;border-top:1px solid #eef4fa}
+.adm tr:hover td{background:#f8fcff}
+.adm input,.adm select,.adm textarea{border-radius:16px!important;border:2px solid #d9eefb!important;background:#f8fcff!important;padding:12px 14px!important}
+.adm .b{border-radius:16px!important;background:linear-gradient(135deg,#1d8fd1,#ff7eb6)!important;color:#fff!important;border:none!important;box-shadow:0 10px 24px rgba(255,126,182,.30)}
+.adm-login-card{border-radius:32px!important;box-shadow:0 24px 60px rgba(29,143,209,.22)!important;border:1px solid #d9eefb!important}
+@media(max-width:899px){.adm-content{padding:14px!important}.adm table{display:block;overflow-x:auto;white-space:nowrap}.adm-head h1,.adm-head h2{font-size:24px!important}}
