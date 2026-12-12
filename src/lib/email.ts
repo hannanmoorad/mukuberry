@@ -26,7 +26,7 @@ export async function sendOrderEmail(
   const apiKey = process.env.RESEND_API_KEY;
   if (!apiKey || !to) return false;
   const from =
-    process.env.EMAIL_FROM ?? "Mukuberry <onboarding@resend.dev>";
+    "Mukuberry <orders@mukuberry.cv>";
   const site = process.env.NEXT_PUBLIC_SITE_URL ?? "https://mukuberry.cv";
   const itemsHtml = order.items
     .map(
@@ -55,7 +55,7 @@ export async function sendOrderEmail(
 <p>View it in the admin panel: ${escapeHtml(site)}/admin</p>`,
     });
     if (error) {
-      console.error("order email failed for order", order.orderId, error.name);
+      console.error("order email failed for order", order.orderId, error.name, error.message);
       return false;
     }
     return true;
@@ -91,7 +91,7 @@ export async function sendCustomerEmail(to: string, order: OrderMailInput): Prom
   try {
     const resend = new Resend(apiKey);
     const { error } = await resend.emails.send({
-      from: process.env.EMAIL_FROM ?? "Mukuberry <onboarding@resend.dev>",
+      from: "Mukuberry <orders@mukuberry.cv>",
       replyTo: "mukuberry01@gmail.com",
       to: [to],
       subject: `Your Mukuberry order #${order.orderId} is received`,
