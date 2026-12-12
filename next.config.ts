@@ -15,7 +15,7 @@ const nextConfig: NextConfig = {
     ] }];
   },
   async rewrites() {
-    return ["shop", "cart", "fav", "designer", "track", "account", "help", "policies", "links", "events"].map(
+    return ["home", "shop", "cart", "fav", "designer", "track", "account", "help", "policies", "links", "events"].map(
       (p) => ({ source: `/${p}`, destination: "/" }),
     ).concat([{ source: "/product/:id", destination: "/" }]);
   },
