@@ -605,3 +605,32 @@ footer .powered span{display:inline-block}
 .adm .b{border-radius:16px!important;background:linear-gradient(135deg,#1d8fd1,#ff7eb6)!important;color:#fff!important;border:none!important;box-shadow:0 10px 24px rgba(255,126,182,.30)}
 .adm-login-card{border-radius:32px!important;box-shadow:0 24px 60px rgba(29,143,209,.22)!important;border:1px solid #d9eefb!important}
 @media(max-width:899px){.adm-content{padding:14px!important}.adm table{display:block;overflow-x:auto;white-space:nowrap}.adm-head h1,.adm-head h2{font-size:24px!important}}
+
+/* Admin 1000x better Dec 13 */
+.adm-stats{display:grid!important;grid-template-columns:repeat(auto-fit,minmax(180px,1fr))!important;gap:16px!important}
+.adm-stat b{font-size:30px!important;color:#1d8fd1}
+.adm-grid{display:grid!important;gap:16px!important}
+.adm-table-wrap{overflow-x:auto!important;border-radius:24px!important;box-shadow:0 14px 34px rgba(35,64,90,.10)}
+.adm-table-card,.adm-order-detail,.adm-empty,.adm-alert,.adm-warn{background:rgba(255,255,255,.94)!important;border:1px solid #d9eefb!important;border-radius:24px!important;padding:18px!important;box-shadow:0 14px 34px rgba(35,64,90,.10)!important}
+.adm-filters{display:flex!important;flex-wrap:wrap;gap:10px!important;margin:14px 0!important}
+.adm-pill,.adm-pill-count{border-radius:99px!important;background:#eef7ff!important;color:#1d8fd1!important;padding:7px 13px!important;font-weight:700}
+.adm-list-row,.adm-recent-row,.adm-pipe-row{display:flex!important;justify-content:space-between;gap:12px;padding:13px 4px!important;border-bottom:1px solid #eef4fa}
+.adm-thumb,.adm-banner-thumb{border-radius:16px!important;object-fit:cover}
+.adm-chart{display:flex!important;align-items:flex-end;gap:8px;height:180px;padding:16px}
+.adm-chart-track{background:#e3f2fd!important;border-radius:99px!important;flex:1}
+.adm-cal{display:grid!important;grid-template-columns:repeat(7,1fr)!important;gap:8px}
+.adm-cal-day{background:#fff!important;border:1px solid #d9eefb!important;border-radius:16px!important;padding:12px!important;min-height:76px}
+.adm-today{background:linear-gradient(135deg,#1d8fd1,#ff7eb6)!important;color:#fff!important}
+.adm-actions,.adm-row-actions{display:flex!important;gap:8px;flex-wrap:wrap}
+.adm-icon-btn{border-radius:14px!important;background:#fff!important;border:1px solid #d9eefb!important;width:42px;height:42px}
+.adm-toast{border-radius:18px!important;box-shadow:0 18px 40px rgba(35,64,90,.18)!important}
+.adm-status-select{border-radius:99px!important;font-weight:700}
+@media(max-width:899px){.adm-stats{grid-template-columns:1fr 1fr!important}.adm-cal{grid-template-columns:repeat(7,minmax(42px,1fr))!important;overflow-x:auto}}
+
+/* Admin fixes from live check Dec 13 */
+.adm input[type=checkbox]{width:20px!important;height:20px!important;accent-color:#1d8fd1}
+.adm-side{overflow-y:auto!important}
+.adm-side-foot{position:sticky!important;bottom:0;background:rgba(255,255,255,.95)}
+.adm input,.adm select,.adm textarea{padding:10px 13px!important;font-size:14px!important}
+.adm-stat{padding:16px!important}
+.adm-content{padding-top:16px!important}
