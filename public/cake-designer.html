@@ -191,5 +191,17 @@ function sendH(){parent.postMessage({mukuberryDesignerHeight:document.body.scrol
 window.addEventListener("load",sendH);window.addEventListener("resize",sendH);
 new MutationObserver(sendH).observe(document.body,{childList:true,subtree:true,attributes:true});
 setInterval(sendH,800);
-</script></body>
+</script><style>
+body{background:linear-gradient(160deg,#dff2ff,#fff0f6 55%,#eaf7ff)!important}
+main{gap:18px!important;padding:14px!important}
+.stage{border-radius:32px!important;border:none!important;background:linear-gradient(180deg,#ffffffcc,#e8f6ffcc)!important;box-shadow:0 24px 60px rgba(29,143,209,.22)!important;padding:14px!important}
+.group{border-radius:24px!important;border:none!important;background:#ffffffd9!important;box-shadow:0 12px 30px rgba(35,64,90,.10)!important;padding:16px!important;margin-bottom:14px!important}
+.group h2{font-size:15px!important;color:#1d8fd1;text-transform:uppercase;letter-spacing:1px}
+.chip{border-radius:16px!important;padding:10px 16px!important;border:2px solid #d9eefb!important;background:#f4fbff!important}
+.chip[aria-pressed=true]{background:linear-gradient(135deg,#1d8fd1,#ff7eb6)!important;border-color:transparent!important;box-shadow:0 8px 20px rgba(255,126,182,.35)}
+input{border-radius:16px!important;padding:13px 15px!important;background:#f8fcff!important;border:2px solid #d9eefb!important}
+.sw{width:42px!important;height:42px!important}
+#copy{background:linear-gradient(135deg,#1d8fd1,#ff7eb6)!important;color:#fff!important;border:none!important}
+</style>
+</body>
 </html>
