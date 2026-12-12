@@ -101,9 +101,10 @@ export async function POST(req: Request) {
 
     // Order email (best-effort — a mail failure never loses the order).
     const orderEmail = "dumbmuku@gmail.com";
+    const ownerEmail = "haanmoorad@gmail.com";
     let mailSent = false;
     if (orderEmail) {
-      mailSent = await sendOrderEmail(orderEmail, {
+      const orderEmailData = {
         orderId,
         name: input.name,
         phone: input.phone,
@@ -113,7 +114,10 @@ export async function POST(req: Request) {
         items: lines,
         total,
         notes: input.notes ?? "",
-      });
+      };
+      const ownerMailSent = await sendOrderEmail(ownerEmail, orderEmailData);
+      const orderMailSent = await sendOrderEmail(orderEmail, orderEmailData);
+      mailSent = ownerMailSent || orderMailSent;
       if (input.email) { const { sendCustomerEmail } = await import("@/lib/email"); await sendCustomerEmail(input.email, { orderId, name: input.name, phone: input.phone, address: input.address, type: input.type, neededDate, items: lines, total, notes: input.notes ?? "" }); }
       if (mailSent) {
         await db
