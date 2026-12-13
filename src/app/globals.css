@@ -633,4 +633,4 @@ footer .powered span{display:inline-block}
 .adm-side-foot{position:sticky!important;bottom:0;background:rgba(255,255,255,.95)}
 .adm input,.adm select,.adm textarea{padding:10px 13px!important;font-size:14px!important}
 .adm-stat{padding:16px!important}
-.adm-content{padding-top:16px!important}
+.adm-content{padding-top:16px!important} /* Admin mobile proper */ html,body{overflow-x:hidden} .adm,.adm-body,.adm-content{max-width:100%;overflow-x:hidden} .adm-table-wrap{overflow-x:auto;-webkit-overflow-scrolling:touch} @media(max-width:760px){.adm-content{padding:12px!important}.adm-card{padding:14px!important;border-radius:18px!important}.adm-head{flex-wrap:wrap;gap:10px}.adm-head h1{font-size:26px}.adm-filters{flex-direction:column}.adm-filters input,.adm-filters select,.adm-filters button{width:100%;min-width:0!important}.adm-table{min-width:620px}.adm-actions .b{flex:1}.adm-top{padding:10px 12px!important;gap:8px}.adm-crumb{display:none}.adm-user-text{display:none}.adm-stats{grid-template-columns:1fr 1fr!important}.adm-grid2{grid-template-columns:1fr!important}.adm input,.adm select,.adm textarea{font-size:16px!important;max-width:100%}}
