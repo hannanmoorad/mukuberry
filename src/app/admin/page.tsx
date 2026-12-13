@@ -164,7 +164,7 @@ export default function AdminPage() {
   const [site, setSite] = useState<Record<string, string>>({});
   const [edit, setEdit] = useState<Product | null>(null);
   const [pForm, setPForm] = useState({ name: "", category: "brownie", price: "", minQty: "1", unit: "pcs", description: "", visible: true, image: "" as string | null });
-  const [confirmDelete, setConfirmDelete] = useState("");  const [showForm, setShowForm] = useState(false);
+  const [confirmDelete, setConfirmDelete] = useState("");  const [showForm, setShowForm] = useState(false); const [showBannerForm, setShowBannerForm] = useState(false); const [showUpdateForm, setShowUpdateForm] = useState(false);
   const [bannerImg, setBannerImg] = useState("");
   const [bannerLink, setBannerLink] = useState("");
   const [uForm, setUForm] = useState({ kind: "Update", title: "", text: "", date: new Date().toISOString().slice(0, 10) });
@@ -292,7 +292,7 @@ export default function AdminPage() {
     if (confirmDelete !== key) { setConfirmDelete(key); flash("Delete confirm karne ke liye dobara tap karo"); return; }
     setConfirmDelete("");
     const path = { p: `/api/admin/products/${id}`, b: `/api/admin/banners/${id}`, u: `/api/admin/updates/${id}`, o: `/api/admin/orders/${id}` }[kind];
-    await api(path, { method: "DELETE" });
+    try { await api(path, { method: "DELETE" }); } catch (err) { flash(err instanceof Error ? err.message : "Delete failed"); return; }
     await loadAll();
     flash("Deleted");
   }
@@ -309,7 +309,7 @@ export default function AdminPage() {
   async function addBanner() {
     if (!bannerImg) return flash("Choose a picture first");
     await api("/api/admin/banners", { method: "POST", body: JSON.stringify({ image: bannerImg, link: bannerLink.trim() }) });
-    setBannerImg(""); setBannerLink("");
+    setBannerImg(""); setBannerLink(""); setShowBannerForm(false);
     await loadAll();
     flash("Banner added");
   }
@@ -326,7 +326,7 @@ export default function AdminPage() {
   async function addUpdate() {
     if (!uForm.title.trim()) return flash("Add a title");
     await api("/api/admin/updates", { method: "POST", body: JSON.stringify(uForm) });
-    setUForm({ kind: "Update", title: "", text: "", date: new Date().toISOString().slice(0, 10) });
+    setUForm({ kind: "Update", title: "", text: "", date: new Date().toISOString().slice(0, 10) }); setShowUpdateForm(false);
     await loadAll();
     flash("Added");
   }
@@ -719,7 +719,7 @@ export default function AdminPage() {
                                 <button className="b o adm-small" onClick={() => duplicateProduct(p)}>Duplicate</button>
                                 <button className="adm-icon-btn" onClick={() => toggleVisible(p)} aria-label={p.visible ? "Hide product" : "Show product"} title={p.visible ? "Hide from shop" : "Show in shop"}><Icon n={p.visible ? "eyeOff" : "eye"} /></button>
                                 <button className="adm-icon-btn" onClick={() => startEdit(p)} aria-label="Edit product" title="Edit"><Icon n="pencil" /></button>
-                                <button className="adm-icon-btn" style={confirmDelete === "p" + p.id ? { background: "#d9534f", color: "#fff", borderColor: "#d9534f" } : undefined} onClick={() => del("p", p.id)} aria-label="Delete product" title={confirmDelete === "p" + p.id ? "Tap again to confirm delete" : "Delete"}><Icon n="trash" /></button>
+                                <button className="adm-icon-btn" style={confirmDelete === "p" + p.id ? { background: "#d9534f", color: "#fff", borderColor: "#d9534f" } : undefined} onClick={() => del("p", p.id)} aria-label="Delete product" title={confirmDelete === "p" + p.id ? "Tap again to confirm delete" : "Delete"}>{confirmDelete === "p" + p.id ? "Sure?" : <Icon n="trash" />}</button>
                               </span>
                             </td>
                           </tr>
@@ -889,10 +889,7 @@ export default function AdminPage() {
           )}
 
           {/* ── Banners ───────────────────────────────────────── */}
-          {tab === "banners" && (
-            <>
-              <div className="adm-card">
-                <h3>Add banner</h3>
+          {tab === "banners" && ( <> {!showBannerForm ? <button className="b" onClick={() => setShowBannerForm(true)}>+ Add banner</button> : null} {showBannerForm ? <div className="adm-card"><h3>Add banner</h3>
                 <p className="adm-muted">Best size: <b>1600 × 900 px</b> (16:9, landscape). Keep the important part in the centre. 3–4 banners look best; they slide automatically.</p>
                 <label>Banner picture</label>
                 <input type="file" accept="image/*" onChange={async (e) => {
@@ -902,8 +899,7 @@ export default function AdminPage() {
                 {bannerImg ? <img src={bannerImg} alt="" className="adm-banner-preview" /> : null}
                 <label>Opens when tapped (optional, e.g. #shop or a link)</label>
                 <input value={bannerLink} onChange={(e) => setBannerLink(e.target.value)} placeholder="#shop" />
-                <button className="b" onClick={addBanner}>Add banner</button>
-              </div>
+                <div className="adm-actions"><button className="b" onClick={addBanner}>Add banner</button><button className="b o" onClick={() => setShowBannerForm(false)}>Cancel</button></div></div> : null}
               <div className="adm-card adm-table-card">
                 <div className="adm-table-head"><h3>Banners · {banners.length}</h3></div>
                 {banners.length ? banners.map((x, i) => (
@@ -922,10 +918,7 @@ export default function AdminPage() {
           )}
 
           {/* ── Updates ───────────────────────────────────────── */}
-          {tab === "updates" && (
-            <>
-              <div className="adm-card">
-                <h3>Add update / event</h3>
+          {tab === "updates" && ( <> {!showUpdateForm ? <button className="b" onClick={() => setShowUpdateForm(true)}>+ Add update</button> : null} {showUpdateForm ? <div className="adm-card"><h3>Add update / event</h3>
                 <label>Type</label>
                 <select value={uForm.kind} onChange={(e) => setUForm({ ...uForm, kind: e.target.value })}>
                   <option>Update</option><option>Event</option>
@@ -936,8 +929,7 @@ export default function AdminPage() {
                 <textarea rows={2} value={uForm.text} onChange={(e) => setUForm({ ...uForm, text: e.target.value })} />
                 <label>Date</label>
                 <input type="date" value={uForm.date} onChange={(e) => setUForm({ ...uForm, date: e.target.value })} />
-                <button className="b" onClick={addUpdate}>Add</button>
-              </div>
+                <div className="adm-actions"><button className="b" onClick={addUpdate}>Add</button><button className="b o" onClick={() => setShowUpdateForm(false)}>Cancel</button></div></div> : null}
               <div className="adm-card adm-table-card">
                 <div className="adm-table-head"><h3>Updates · {updates.length}</h3></div>
                 {updates.length ? updates.map((u) => (
