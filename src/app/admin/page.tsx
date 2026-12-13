@@ -164,7 +164,7 @@ export default function AdminPage() {
   const [site, setSite] = useState<Record<string, string>>({});
   const [edit, setEdit] = useState<Product | null>(null);
   const [pForm, setPForm] = useState({ name: "", category: "brownie", price: "", minQty: "1", unit: "pcs", description: "", visible: true, image: "" as string | null });
-  const [confirmDelete, setConfirmDelete] = useState("");
+  const [confirmDelete, setConfirmDelete] = useState("");  const [showForm, setShowForm] = useState(false);
   const [bannerImg, setBannerImg] = useState("");
   const [bannerLink, setBannerLink] = useState("");
   const [uForm, setUForm] = useState({ kind: "Update", title: "", text: "", date: new Date().toISOString().slice(0, 10) });
@@ -243,7 +243,7 @@ export default function AdminPage() {
     setUser(null);
   }
 
-  function startEdit(p: Product | null) {
+  function startEdit(p: Product | null) { setShowForm(true);
     setEdit(p);
     setPForm(p ? {
       name: p.name, category: p.category, price: String(p.price),
@@ -264,9 +264,7 @@ export default function AdminPage() {
     try {
       if (edit) await api(`/api/admin/products/${edit.id}`, { method: "PUT", body: JSON.stringify(body) });
       else await api("/api/admin/products", { method: "POST", body: JSON.stringify(body) });
-      setEdit(null);
-      await loadAll();
-      flash("Saved");
+      setEdit(null); setShowForm(false); await loadAll(); flash("Saved");
     } catch (err) {
       flash(err instanceof Error ? err.message : "Save failed");
     }
@@ -291,7 +289,7 @@ export default function AdminPage() {
 
   async function del(kind: "p" | "b" | "u" | "o", id: string) {
     const key = kind + id;
-    if (confirmDelete !== key) { setConfirmDelete(key); return; }
+    if (confirmDelete !== key) { setConfirmDelete(key); flash("Delete confirm karne ke liye dobara tap karo"); return; }
     setConfirmDelete("");
     const path = { p: `/api/admin/products/${id}`, b: `/api/admin/banners/${id}`, u: `/api/admin/updates/${id}`, o: `/api/admin/orders/${id}` }[kind];
     await api(path, { method: "DELETE" });
@@ -409,7 +407,7 @@ export default function AdminPage() {
     prevOrderCount.current = orders.length;
   }, [orders.length, soundOn]);
   const putProduct = (p: Product, patch: Partial<Product>) => api(`/api/admin/products/${p.id}`, { method: "PUT", body: JSON.stringify({ name: p.name, category: p.category, price: p.price, minQty: p.minQty, unit: p.unit, description: p.description, visible: p.visible, image: p.image, sort: p.sort, ...patch }) });
-  const duplicateProduct = (p: Product) => { setEdit(null); setPForm({ name: `${p.name} (Copy)`, category: p.category, price: String(p.price), minQty: String(p.minQty), unit: p.unit, description: p.description, visible: p.visible, image: p.image }); window.scrollTo(0, 0); flash("Copied — review and Save to create"); };
+  const duplicateProduct = (p: Product) => { setEdit(null); setShowForm(true); setPForm({ name: `${p.name} (Copy)`, category: p.category, price: String(p.price), minQty: String(p.minQty), unit: p.unit, description: p.description, visible: p.visible, image: p.image }); window.scrollTo(0, 0); flash("Copied — review and Save to create"); };
   const moveProduct = async (p: Product, dir: -1 | 1) => {
     const sorted = [...products].sort((a, b) => a.sort - b.sort);
     const i = sorted.findIndex((x) => x.id === p.id); const j = i + dir;
@@ -656,9 +654,7 @@ export default function AdminPage() {
           )}
 
           {/* ── Products ──────────────────────────────────────── */}
-          {tab === "products" && (
-            <>
-              <div className="adm-card">
+          {tab === "products" && (<> {!showForm ? <button className="b" onClick={() => startEdit(null)}>+ Add product</button> : null} {showForm ? <div className="adm-card">
                 <h3>{edit ? "Edit" : "Add"} product</h3>
                 <label>Name</label>
                 <input value={pForm.name} onChange={(e) => setPForm({ ...pForm, name: e.target.value })} />
@@ -683,13 +679,7 @@ export default function AdminPage() {
                 <label className="adm-check"><input type="checkbox" checked={pForm.visible} onChange={(e) => setPForm({ ...pForm, visible: e.target.checked })} /> Visible in shop</label>
                 <div className="adm-actions">
                   <button className="b" onClick={saveProduct}>Save</button>
-                  {edit ? <button className="b o" onClick={() => startEdit(null)}>Cancel</button> : null}
-                </div>
-              </div>
-
-              <div className="adm-card adm-table-card">
-                <div className="adm-table-head">
-                  <h3>Products · {shownProducts.length} of {products.length}</h3>
+                  <button className="b o" onClick={() => { startEdit(null); setShowForm(false); }}>Cancel</button> </div> </div> : null} <div className="adm-card adm-table-card"> <div className="adm-table-head"> <h3>Products · {shownProducts.length} of {products.length}</h3>
                   {selected.length ? <span className="adm-muted">{selected.length} selected</span> : null}
                   {undoStack.length ? <button className="b o adm-small" onClick={undoLast}>Undo last change</button> : null}
                 </div>
